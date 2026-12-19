@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>SlopSentry.Core</PackageId>
+    <Description>Risk checks for NuGet package ids suggested by AI coding agents: hallucinated packages, typosquats, lookalikes of reserved prefixes, brand-new or barely used packages, deprecations and known vulnerabilities.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Data\top-packages.txt" LogicalName="SlopSentry.top-packages.txt" />
+    <InternalsVisibleTo Include="SlopSentry.Tests" />
+  </ItemGroup>
+</Project>
