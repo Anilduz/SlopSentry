@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Ships no library. The package carries build/SlopSentry.MSBuild.targets plus a framework-dependent copy of the
+    slopsentry CLI under tools/, which the targets run with `dotnet` during the consuming project's build.
+    Running the CLI out of process keeps its dependencies out of the MSBuild node.
+  -->
+  <PropertyGroup>
+    <PackageId>SlopSentry.MSBuild</PackageId>
+    <Description>Fails or warns the build when a project references a hallucinated, typosquatted, brand-new, deprecated or vulnerable NuGet package. Configurable with MSBuild properties and a .slopsentry-allow file.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_SlopSentryPackCli</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SlopSentry.Cli\SlopSentry.Cli.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <None Include="build\SlopSentry.MSBuild.props;build\SlopSentry.MSBuild.targets" Pack="true" PackagePath="build\" />
+  </ItemGroup>
+
+  <Target Name="_SlopSentryPackCli">
+    <PropertyGroup>
+      <_SlopSentryCliDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'cli'))</_SlopSentryCliDir>
+    </PropertyGroup>
+    <MSBuild Projects="..\SlopSentry.Cli\SlopSentry.Cli.csproj"
+             Targets="Publish"
+             Properties="Configuration=$(Configuration);PublishDir=$(_SlopSentryCliDir);UseAppHost=false;TargetFramework=$(TargetFramework)" />
+    <ItemGroup>
+      <_SlopSentryCliFile Include="$(_SlopSentryCliDir)**\*" Exclude="$(_SlopSentryCliDir)**\*.pdb" />
+      <TfmSpecificPackageFile Include="@(_SlopSentryCliFile)" PackagePath="tools\cli\%(RecursiveDir)%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
+</Project>

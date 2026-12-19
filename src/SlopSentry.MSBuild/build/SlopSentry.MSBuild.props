@@ -1,0 +1,16 @@
+<Project>
+  <!-- Defaults for SlopSentry.MSBuild. Override any of these in your project or Directory.Build.props. -->
+  <PropertyGroup>
+    <!-- Turn the check off, e.g. for offline builds: -p:SlopSentryEnabled=false -->
+    <SlopSentryEnabled Condition="'$(SlopSentryEnabled)' == ''">true</SlopSentryEnabled>
+    <!-- block: fail on blocking findings only; warn: fail on warnings too; never: report as warnings only. -->
+    <SlopSentryFailOn Condition="'$(SlopSentryFailOn)' == ''">block</SlopSentryFailOn>
+    <!-- Allowlist file; by default the nearest .slopsentry-allow above the project. -->
+    <SlopSentryAllowlist Condition="'$(SlopSentryAllowlist)' == ''">$([MSBuild]::GetPathOfFileAbove('.slopsentry-allow', '$(MSBuildProjectDirectory)'))</SlopSentryAllowlist>
+    <SlopSentryWarnAgeDays Condition="'$(SlopSentryWarnAgeDays)' == ''">30</SlopSentryWarnAgeDays>
+    <SlopSentryBlockAgeDays Condition="'$(SlopSentryBlockAgeDays)' == ''">3</SlopSentryBlockAgeDays>
+    <SlopSentryMinDownloads Condition="'$(SlopSentryMinDownloads)' == ''">1000</SlopSentryMinDownloads>
+    <!-- Extra command-line arguments, e.g. "&#45;&#45;source https://my.feed/v3/index.json". -->
+    <SlopSentryArguments Condition="'$(SlopSentryArguments)' == ''"></SlopSentryArguments>
+  </PropertyGroup>
+</Project>

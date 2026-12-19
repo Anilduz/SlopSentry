@@ -1,0 +1,47 @@
+<Project>
+  <PropertyGroup>
+    <_SlopSentryCli>$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'tools', 'cli', 'slopsentry.dll'))</_SlopSentryCli>
+    <_SlopSentryDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</_SlopSentryDotnet>
+    <_SlopSentryDotnet Condition="'$(_SlopSentryDotnet)' == ''">dotnet</_SlopSentryDotnet>
+    <_SlopSentryInput>$(IntermediateOutputPath)slopsentry.packages.txt</_SlopSentryInput>
+    <_SlopSentryStamp>$(IntermediateOutputPath)slopsentry.stamp</_SlopSentryStamp>
+  </PropertyGroup>
+
+  <!--
+    Runs after restore (so it never blocks restore of the tool itself) and before assets are resolved for compile.
+    Writes "id|version|project" lines, plus "id|version|project|central" for Central Package Management versions.
+  -->
+  <Target Name="SlopSentryCollectPackages"
+          BeforeTargets="ResolvePackageAssets"
+          Condition="'$(SlopSentryEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_SlopSentryReference Include="@(PackageReference)" Condition="'%(PackageReference.IsImplicitlyDefined)' != 'true'" />
+      <_SlopSentryReference Remove="SlopSentry.MSBuild" />
+      <_SlopSentryLine Include="@(_SlopSentryReference->'%(Identity)|%(VersionOverride)%(Version)|$(MSBuildProjectFullPath)')" />
+      <_SlopSentryLine Include="@(PackageVersion->'%(Identity)|%(Version)|$(MSBuildProjectFullPath)|central')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_SlopSentryInput)" Lines="@(_SlopSentryLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <FileWrites Include="$(_SlopSentryInput);$(_SlopSentryStamp)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Incremental: re-runs only when the package list or the allowlist changes. -->
+  <Target Name="SlopSentryCheck"
+          AfterTargets="SlopSentryCollectPackages"
+          Condition="'$(SlopSentryEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(_SlopSentryInput);$(SlopSentryAllowlist)"
+          Outputs="$(_SlopSentryStamp)">
+    <PropertyGroup>
+      <_SlopSentryAllowlistArg Condition="'$(SlopSentryAllowlist)' != ''">--allowlist &quot;$(SlopSentryAllowlist)&quot;</_SlopSentryAllowlistArg>
+      <_SlopSentryCommand>&quot;$(_SlopSentryDotnet)&quot; &quot;$(_SlopSentryCli)&quot; check --from-file &quot;$(_SlopSentryInput)&quot; --format msbuild --fail-on $(SlopSentryFailOn) --warn-age-days $(SlopSentryWarnAgeDays) --block-age-days $(SlopSentryBlockAgeDays) --min-downloads $(SlopSentryMinDownloads) $(_SlopSentryAllowlistArg) $(SlopSentryArguments)</_SlopSentryCommand>
+    </PropertyGroup>
+    <Exec Command="$(_SlopSentryCommand)" IgnoreExitCode="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_SlopSentryExitCode" />
+    </Exec>
+    <Error Condition="'$(_SlopSentryExitCode)' == '64' or '$(_SlopSentryExitCode)' == '70'"
+           Code="SLOP000"
+           Text="SlopSentry could not run (exit code $(_SlopSentryExitCode)). Set SlopSentryEnabled=false to skip it." />
+    <Touch Files="$(_SlopSentryStamp)" AlwaysCreate="true" Condition="'$(_SlopSentryExitCode)' == '0'" />
+  </Target>
+</Project>
