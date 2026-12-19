@@ -1,0 +1,26 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json",
+      "id": "WindowsAzure.Storage",
+      "version": "9.3.3",
+      "description": "",
+      "title": "WindowsAzure.Storage",
+      "totalDownloads": 312884102,
+      "verified": true,
+      "owners": [
+        "azure-sdk",
+        "Microsoft"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

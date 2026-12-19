@@ -1,0 +1,72 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/page/7.0.0-preview.5.22301.12/10.0.5.json",
+  "@type": "catalog:CatalogPage",
+  "commitId": "12ef5f66-9d96-4eb9-a6d4-4553b6401423",
+  "commitTimeStamp": "2026-11-10T13:48:33.3312225\u002B00:00",
+  "count": 64,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/7.0.0-preview.5.22301.12.json",
+      "catalogEntry": {
+        "id": "System.Text.Encodings.Web",
+        "version": "7.0.0-preview.5.22301.12",
+        "published": "2022-06-14T13:37:53.64\u002B00:00",
+        "listed": true
+      }
+    }
+  ],
+  "parent": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/index.json",
+  "lower": "7.0.0-preview.5.22301.12",
+  "upper": "10.0.5",
+  "@context": {
+    "@vocab": "http://schema.nuget.org/schema#",
+    "catalog": "http://schema.nuget.org/catalog#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "items": {
+      "@id": "catalog:item",
+      "@container": "@set"
+    },
+    "commitTimeStamp": {
+      "@id": "catalog:commitTimeStamp",
+      "@type": "xsd:dateTime"
+    },
+    "commitId": {
+      "@id": "catalog:commitId"
+    },
+    "count": {
+      "@id": "catalog:count"
+    },
+    "parent": {
+      "@id": "catalog:parent",
+      "@type": "@id"
+    },
+    "tags": {
+      "@id": "tag",
+      "@container": "@set"
+    },
+    "reasons": {
+      "@container": "@set"
+    },
+    "packageTargetFrameworks": {
+      "@id": "packageTargetFramework",
+      "@container": "@set"
+    },
+    "dependencyGroups": {
+      "@id": "dependencyGroup",
+      "@container": "@set"
+    },
+    "dependencies": {
+      "@id": "dependency",
+      "@container": "@set"
+    },
+    "packageContent": {
+      "@type": "@id"
+    },
+    "published": {
+      "@type": "xsd:dateTime"
+    },
+    "registration": {
+      "@type": "@id"
+    }
+  }
+}

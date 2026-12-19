@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json.official/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json.official/index.json",
+      "id": "Newtonsoft.Json.Official",
+      "version": "13.0.5",
+      "description": "",
+      "title": "Newtonsoft.Json.Official",
+      "totalDownloads": 40,
+      "verified": false,
+      "owners": [
+        "json-official"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

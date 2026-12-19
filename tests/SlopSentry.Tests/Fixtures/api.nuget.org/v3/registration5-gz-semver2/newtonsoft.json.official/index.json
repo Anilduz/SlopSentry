@@ -1,0 +1,23 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json.official/index.json",
+  "count": 1,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json.official/index.json#page/13.0.5/13.0.5",
+      "count": 1,
+      "lower": "13.0.5",
+      "upper": "13.0.5",
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json.official/13.0.5.json",
+          "catalogEntry": {
+            "id": "Newtonsoft.Json.Official",
+            "version": "13.0.5",
+            "published": "2026-11-25T03:00:00+00:00",
+            "listed": true
+          }
+        }
+      ]
+    }
+  ]
+}

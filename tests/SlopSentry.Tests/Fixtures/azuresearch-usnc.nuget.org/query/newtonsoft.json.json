@@ -1,0 +1,27 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/newtonsoft.json/index.json",
+      "id": "Newtonsoft.Json",
+      "version": "13.0.4",
+      "description": "",
+      "title": "Newtonsoft.Json",
+      "totalDownloads": 7412301644,
+      "verified": true,
+      "owners": [
+        "dotnetfoundation",
+        "jamesnk",
+        "newtonsoft"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

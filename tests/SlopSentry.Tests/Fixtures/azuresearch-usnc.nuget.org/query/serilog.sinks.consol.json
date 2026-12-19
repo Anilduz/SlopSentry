@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/serilog.sinks.consol/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/serilog.sinks.consol/index.json",
+      "id": "Serilog.Sinks.Consol",
+      "version": "4.1.0",
+      "description": "",
+      "title": "Serilog.Sinks.Consol",
+      "totalDownloads": 2300,
+      "verified": false,
+      "owners": [
+        "serilog-community"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

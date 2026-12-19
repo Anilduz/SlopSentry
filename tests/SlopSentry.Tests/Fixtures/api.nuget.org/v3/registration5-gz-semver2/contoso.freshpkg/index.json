@@ -1,0 +1,23 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.freshpkg/index.json",
+  "count": 1,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.freshpkg/index.json#page/0.1.0/0.1.0",
+      "count": 1,
+      "lower": "0.1.0",
+      "upper": "0.1.0",
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.freshpkg/0.1.0.json",
+          "catalogEntry": {
+            "id": "Contoso.FreshPkg",
+            "version": "0.1.0",
+            "published": "2026-11-29T18:40:00+00:00",
+            "listed": true
+          }
+        }
+      ]
+    }
+  ]
+}

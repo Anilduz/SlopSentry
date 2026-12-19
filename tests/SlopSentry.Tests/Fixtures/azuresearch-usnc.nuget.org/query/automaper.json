@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/automaper/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/automaper/index.json",
+      "id": "AutoMaper",
+      "version": "3.0.0",
+      "description": "",
+      "title": "AutoMaper",
+      "totalDownloads": 5200000,
+      "verified": false,
+      "owners": [
+        "legacy-mapper"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

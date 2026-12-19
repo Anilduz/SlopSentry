@@ -1,0 +1,23 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/serilog.sinks.consol/index.json",
+  "count": 1,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/serilog.sinks.consol/index.json#page/4.1.0/4.1.0",
+      "count": 1,
+      "lower": "4.1.0",
+      "upper": "4.1.0",
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/serilog.sinks.consol/4.1.0.json",
+          "catalogEntry": {
+            "id": "Serilog.Sinks.Consol",
+            "version": "4.1.0",
+            "published": "2023-05-01T00:00:00+00:00",
+            "listed": true
+          }
+        }
+      ]
+    }
+  ]
+}

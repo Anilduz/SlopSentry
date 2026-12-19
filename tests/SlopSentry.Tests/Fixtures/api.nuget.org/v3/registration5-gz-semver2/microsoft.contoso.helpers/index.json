@@ -1,0 +1,23 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.contoso.helpers/index.json",
+  "count": 1,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.contoso.helpers/index.json#page/2.0.0/2.0.0",
+      "count": 1,
+      "lower": "2.0.0",
+      "upper": "2.0.0",
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.contoso.helpers/2.0.0.json",
+          "catalogEntry": {
+            "id": "Microsoft.Contoso.Helpers",
+            "version": "2.0.0",
+            "published": "2020-03-03T00:00:00+00:00",
+            "listed": true
+          }
+        }
+      ]
+    }
+  ]
+}

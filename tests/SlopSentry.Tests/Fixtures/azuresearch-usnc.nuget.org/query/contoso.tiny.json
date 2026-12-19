@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.tiny/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.tiny/index.json",
+      "id": "Contoso.Tiny",
+      "version": "1.0.0",
+      "description": "",
+      "title": "Contoso.Tiny",
+      "totalDownloads": 50,
+      "verified": false,
+      "owners": [
+        "contoso-dev"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

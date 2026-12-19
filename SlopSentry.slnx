@@ -4,4 +4,7 @@
     <Project Path="src/SlopSentry.Core/SlopSentry.Core.csproj" />
     <Project Path="src/SlopSentry.MSBuild/SlopSentry.MSBuild.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SlopSentry.Tests/SlopSentry.Tests.csproj" />
+  </Folder>
 </Solution>

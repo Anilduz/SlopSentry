@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.youngpkg/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.youngpkg/index.json",
+      "id": "Contoso.YoungPkg",
+      "version": "1.0.1",
+      "description": "",
+      "title": "Contoso.YoungPkg",
+      "totalDownloads": 5400,
+      "verified": false,
+      "owners": [
+        "contoso-dev"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

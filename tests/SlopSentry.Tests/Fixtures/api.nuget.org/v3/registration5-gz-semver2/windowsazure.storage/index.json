@@ -1,0 +1,203 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json",
+  "@type": [
+    "catalog:CatalogRoot",
+    "PackageRegistration",
+    "catalog:Permalink"
+  ],
+  "commitId": "03ec0cf4-38b5-4368-a8e0-45d09da64956",
+  "commitTimeStamp": "2026-04-10T00:27:09.4247677\u002B00:00",
+  "count": 2,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json#page/1.0.0/8.2.0",
+      "@type": "catalog:CatalogPage",
+      "commitId": "03ec0cf4-38b5-4368-a8e0-45d09da64956",
+      "commitTimeStamp": "2026-04-10T00:27:09.4247677\u002B00:00",
+      "count": 64,
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/1.0.0.json",
+          "catalogEntry": {
+            "id": "WindowsAzure.Storage",
+            "version": "1.0.0",
+            "published": "1900-01-01T00:00:00\u002B00:00",
+            "listed": false,
+            "deprecation": {
+              "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.1.0.0.json#deprecation",
+              "@type": "deprecation",
+              "alternatePackage": {
+                "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.1.0.0.json#deprecation/alternatePackage",
+                "@type": "alternatePackage",
+                "id": "Azure.Storage.Common",
+                "range": "*"
+              },
+              "message": "Please note, this package is obsolete as of 3/31/2023 and is no longer maintained or monitored. Microsoft encourages you to upgrade to the replacement package, Azure.Storage.Common, to continue receiving updates. Refer to our deprecation policy (https://aka.ms/azsdk/support-policies) for more details.",
+              "reasons": [
+                "Legacy"
+              ]
+            }
+          }
+        }
+      ],
+      "parent": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json",
+      "lower": "1.0.0",
+      "upper": "8.2.0"
+    },
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json#page/8.2.1/9.3.3",
+      "@type": "catalog:CatalogPage",
+      "commitId": "03ec0cf4-38b5-4368-a8e0-45d09da64956",
+      "commitTimeStamp": "2026-04-10T00:27:09.4247677\u002B00:00",
+      "count": 14,
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/8.2.1.json",
+          "catalogEntry": {
+            "id": "WindowsAzure.Storage",
+            "version": "8.2.1",
+            "published": "2017-07-25T19:02:06.22\u002B00:00",
+            "listed": true,
+            "deprecation": {
+              "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.8.2.1.json#deprecation",
+              "@type": "deprecation",
+              "alternatePackage": {
+                "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.8.2.1.json#deprecation/alternatePackage",
+                "@type": "alternatePackage",
+                "id": "Azure.Storage.Common",
+                "range": "*"
+              },
+              "message": "Please note, this package is obsolete as of 3/31/2023 and is no longer maintained or monitored. Microsoft encourages you to upgrade to the replacement package, Azure.Storage.Common, to continue receiving updates. Refer to our deprecation policy (https://aka.ms/azsdk/support-policies) for more details.",
+              "reasons": [
+                "Legacy"
+              ]
+            }
+          }
+        },
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/9.3.1.json",
+          "catalogEntry": {
+            "id": "WindowsAzure.Storage",
+            "version": "9.3.1",
+            "published": "2018-08-08T15:07:03.003\u002B00:00",
+            "listed": true,
+            "deprecation": {
+              "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.9.3.1.json#deprecation",
+              "@type": "deprecation",
+              "alternatePackage": {
+                "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.9.3.1.json#deprecation/alternatePackage",
+                "@type": "alternatePackage",
+                "id": "Azure.Storage.Common",
+                "range": "*"
+              },
+              "message": "Please note, this package is obsolete as of 3/31/2023 and is no longer maintained or monitored. Microsoft encourages you to upgrade to the replacement package, Azure.Storage.Common, to continue receiving updates. Refer to our deprecation policy (https://aka.ms/azsdk/support-policies) for more details.",
+              "reasons": [
+                "Legacy"
+              ]
+            }
+          }
+        },
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/9.3.2.json",
+          "catalogEntry": {
+            "id": "WindowsAzure.Storage",
+            "version": "9.3.2",
+            "published": "2018-09-15T05:38:27.443\u002B00:00",
+            "listed": true,
+            "deprecation": {
+              "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.9.3.2.json#deprecation",
+              "@type": "deprecation",
+              "alternatePackage": {
+                "@id": "https://api.nuget.org/v3/catalog0/data/2024.05.12.16.08.35/windowsazure.storage.9.3.2.json#deprecation/alternatePackage",
+                "@type": "alternatePackage",
+                "id": "Azure.Storage.Common",
+                "range": "*"
+              },
+              "message": "Please note, this package is obsolete as of 3/31/2023 and is no longer maintained or monitored. Microsoft encourages you to upgrade to the replacement package, Azure.Storage.Common, to continue receiving updates. Refer to our deprecation policy (https://aka.ms/azsdk/support-policies) for more details.",
+              "reasons": [
+                "Legacy"
+              ]
+            }
+          }
+        },
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/9.3.3.json",
+          "catalogEntry": {
+            "id": "WindowsAzure.Storage",
+            "version": "9.3.3",
+            "published": "2018-11-27T00:08:28.04\u002B00:00",
+            "listed": true,
+            "deprecation": {
+              "@id": "https://api.nuget.org/v3/catalog0/data/2026.04.10.00.25.46/windowsazure.storage.9.3.3.json#deprecation",
+              "@type": "deprecation",
+              "alternatePackage": {
+                "@id": "https://api.nuget.org/v3/catalog0/data/2026.04.10.00.25.46/windowsazure.storage.9.3.3.json#deprecation/alternatePackage",
+                "@type": "alternatePackage",
+                "id": "Azure.Storage.Common",
+                "range": "*"
+              },
+              "message": "Please note, this package is obsolete as of 3/31/2023 and is no longer maintained or monitored. Microsoft encourages you to upgrade to the replacement package, Azure.Storage.Common, to continue receiving updates. Refer to our deprecation policy (https://aka.ms/azsdk/support-policies) for more details.",
+              "reasons": [
+                "Legacy"
+              ]
+            }
+          }
+        }
+      ],
+      "parent": "https://api.nuget.org/v3/registration5-gz-semver2/windowsazure.storage/index.json",
+      "lower": "8.2.1",
+      "upper": "9.3.3"
+    }
+  ],
+  "@context": {
+    "@vocab": "http://schema.nuget.org/schema#",
+    "catalog": "http://schema.nuget.org/catalog#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "items": {
+      "@id": "catalog:item",
+      "@container": "@set"
+    },
+    "commitTimeStamp": {
+      "@id": "catalog:commitTimeStamp",
+      "@type": "xsd:dateTime"
+    },
+    "commitId": {
+      "@id": "catalog:commitId"
+    },
+    "count": {
+      "@id": "catalog:count"
+    },
+    "parent": {
+      "@id": "catalog:parent",
+      "@type": "@id"
+    },
+    "tags": {
+      "@id": "tag",
+      "@container": "@set"
+    },
+    "reasons": {
+      "@container": "@set"
+    },
+    "packageTargetFrameworks": {
+      "@id": "packageTargetFramework",
+      "@container": "@set"
+    },
+    "dependencyGroups": {
+      "@id": "dependencyGroup",
+      "@container": "@set"
+    },
+    "dependencies": {
+      "@id": "dependency",
+      "@container": "@set"
+    },
+    "packageContent": {
+      "@type": "@id"
+    },
+    "published": {
+      "@type": "xsd:dateTime"
+    },
+    "registration": {
+      "@type": "@id"
+    }
+  }
+}

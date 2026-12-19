@@ -1,0 +1,96 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/page/4.0.0-beta-23409/7.0.0-preview.4.22229.4.json",
+  "@type": "catalog:CatalogPage",
+  "commitId": "51b61be7-b60c-4209-bd2a-6cea7a2aff6b",
+  "commitTimeStamp": "2026-05-12T17:57:55.5886097\u002B00:00",
+  "count": 64,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/4.0.0-beta-23409.json",
+      "catalogEntry": {
+        "id": "System.Text.Encodings.Web",
+        "version": "4.0.0-beta-23409",
+        "published": "2015-10-15T16:59:37.32\u002B00:00",
+        "listed": true
+      }
+    },
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/4.5.0.json",
+      "catalogEntry": {
+        "id": "System.Text.Encodings.Web",
+        "version": "4.5.0",
+        "published": "2018-05-29T20:14:32.76\u002B00:00",
+        "listed": true,
+        "vulnerabilities": [
+          {
+            "advisoryUrl": "https://github.com/advisories/GHSA-ghhp-997w-qr28",
+            "severity": "3"
+          }
+        ]
+      }
+    },
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/4.7.2.json",
+      "catalogEntry": {
+        "id": "System.Text.Encodings.Web",
+        "version": "4.7.2",
+        "published": "2021-03-09T14:24:50.547\u002B00:00",
+        "listed": true
+      }
+    }
+  ],
+  "parent": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/index.json",
+  "lower": "4.0.0-beta-23409",
+  "upper": "7.0.0-preview.4.22229.4",
+  "@context": {
+    "@vocab": "http://schema.nuget.org/schema#",
+    "catalog": "http://schema.nuget.org/catalog#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "items": {
+      "@id": "catalog:item",
+      "@container": "@set"
+    },
+    "commitTimeStamp": {
+      "@id": "catalog:commitTimeStamp",
+      "@type": "xsd:dateTime"
+    },
+    "commitId": {
+      "@id": "catalog:commitId"
+    },
+    "count": {
+      "@id": "catalog:count"
+    },
+    "parent": {
+      "@id": "catalog:parent",
+      "@type": "@id"
+    },
+    "tags": {
+      "@id": "tag",
+      "@container": "@set"
+    },
+    "reasons": {
+      "@container": "@set"
+    },
+    "packageTargetFrameworks": {
+      "@id": "packageTargetFramework",
+      "@container": "@set"
+    },
+    "dependencyGroups": {
+      "@id": "dependencyGroup",
+      "@container": "@set"
+    },
+    "dependencies": {
+      "@id": "dependency",
+      "@container": "@set"
+    },
+    "packageContent": {
+      "@type": "@id"
+    },
+    "published": {
+      "@type": "xsd:dateTime"
+    },
+    "registration": {
+      "@type": "@id"
+    }
+  }
+}

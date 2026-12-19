@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/system.text.encodings.web/index.json",
+      "id": "System.Text.Encodings.Web",
+      "version": "10.0.1",
+      "description": "",
+      "title": "System.Text.Encodings.Web",
+      "totalDownloads": 2903511870,
+      "verified": true,
+      "owners": [
+        "Microsoft"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

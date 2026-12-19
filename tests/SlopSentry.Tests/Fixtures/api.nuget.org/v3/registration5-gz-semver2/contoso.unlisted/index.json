@@ -1,0 +1,32 @@
+{
+  "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.unlisted/index.json",
+  "count": 1,
+  "items": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.unlisted/index.json#page/1.0.0/1.0.1",
+      "count": 2,
+      "lower": "1.0.0",
+      "upper": "1.0.1",
+      "items": [
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.unlisted/1.0.0.json",
+          "catalogEntry": {
+            "id": "Contoso.Unlisted",
+            "version": "1.0.0",
+            "published": "1900-01-01T00:00:00+00:00",
+            "listed": false
+          }
+        },
+        {
+          "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.unlisted/1.0.1.json",
+          "catalogEntry": {
+            "id": "Contoso.Unlisted",
+            "version": "1.0.1",
+            "published": "1900-01-01T00:00:00+00:00",
+            "listed": false
+          }
+        }
+      ]
+    }
+  ]
+}

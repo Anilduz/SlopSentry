@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.contoso.helpers/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/microsoft.contoso.helpers/index.json",
+      "id": "Microsoft.Contoso.Helpers",
+      "version": "2.0.0",
+      "description": "",
+      "title": "Microsoft.Contoso.Helpers",
+      "totalDownloads": 90000,
+      "verified": false,
+      "owners": [
+        "someone"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}

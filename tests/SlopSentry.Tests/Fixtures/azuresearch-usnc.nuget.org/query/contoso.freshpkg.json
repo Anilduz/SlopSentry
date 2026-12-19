@@ -1,0 +1,25 @@
+{
+  "totalHits": 1,
+  "data": [
+    {
+      "@id": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.freshpkg/index.json",
+      "@type": "Package",
+      "registration": "https://api.nuget.org/v3/registration5-gz-semver2/contoso.freshpkg/index.json",
+      "id": "Contoso.FreshPkg",
+      "version": "0.1.0",
+      "description": "",
+      "title": "Contoso.FreshPkg",
+      "totalDownloads": 12,
+      "verified": false,
+      "owners": [
+        "contoso-dev"
+      ],
+      "packageTypes": [
+        {
+          "name": "Dependency"
+        }
+      ],
+      "versions": []
+    }
+  ]
+}
