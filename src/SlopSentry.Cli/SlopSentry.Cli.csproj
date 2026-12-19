@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>slopsentry</AssemblyName>
+    <RootNamespace>SlopSentry.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>slopsentry</ToolCommandName>
+    <PackageId>SlopSentry</PackageId>
+    <Description>Stops AI coding agents from installing hallucinated, typosquatted or suspicious NuGet packages. CLI, Claude Code PreToolUse hook, and CI scanner with SARIF output.</Description>
+    <RollForward>Major</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SlopSentry.Core\SlopSentry.Core.csproj" />
+    <InternalsVisibleTo Include="SlopSentry.Tests" />
+  </ItemGroup>
+</Project>

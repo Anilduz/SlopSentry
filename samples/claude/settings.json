@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "slopsentry hook --on-warn ask",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

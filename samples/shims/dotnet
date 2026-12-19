@@ -1,0 +1,33 @@
+#!/bin/sh
+# SlopSentry shim for `dotnet`, for agents without a pre-tool hook (Codex CLI, Gemini CLI, aider, ...).
+# Put this directory first on the agent's PATH. Package installs are vetted by `slopsentry guard`;
+# everything else goes straight to the real dotnet.
+#
+#   SLOPSENTRY_REAL_DOTNET  path of the real dotnet (default: next `dotnet` on PATH)
+#   SLOPSENTRY              how to run slopsentry (default: slopsentry)
+
+self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+real="${SLOPSENTRY_REAL_DOTNET:-}"
+if [ -z "$real" ]; then
+  old_ifs=$IFS
+  IFS=:
+  for dir in $PATH; do
+    [ "$dir" = "$self_dir" ] && continue
+    if [ -x "$dir/dotnet" ]; then
+      real="$dir/dotnet"
+      break
+    fi
+  done
+  IFS=$old_ifs
+fi
+if [ -z "$real" ]; then
+  echo "slopsentry shim: could not find the real dotnet on PATH" >&2
+  exit 127
+fi
+
+case "$1:$2" in
+  add:* | package:add | tool:install | tool:update | tool:exec)
+    ${SLOPSENTRY:-slopsentry} guard --check-only -- dotnet "$@" || exit $?
+    ;;
+esac
+exec "$real" "$@"

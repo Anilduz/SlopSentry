@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/SlopSentry.Cli/SlopSentry.Cli.csproj" />
     <Project Path="src/SlopSentry.Core/SlopSentry.Core.csproj" />
   </Folder>
 </Solution>
