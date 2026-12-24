@@ -1,13 +1,30 @@
-# SlopSentry
+<p align="center">
+  <img src="assets/logo.svg" width="110" alt="SlopSentry logo">
+</p>
 
-[![CI](https://github.com/Anilduz/SlopSentry/actions/workflows/ci.yml/badge.svg)](https://github.com/Anilduz/SlopSentry/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<h1 align="center">SlopSentry</h1>
 
-SlopSentry checks **NuGet, npm, and PyPI** package ids before they get installed. It catches hallucinated ids that don't exist (*slopsquatting*), typosquats and homoglyph lookalikes, unverified NuGet vendor prefixes, brand-new packages published in the last few days, and versions that are deprecated, yanked/unlisted, or have known vulnerabilities. It runs in four places:
+<p align="center">
+  <strong>Stop AI coding agents from installing hallucinated or typosquatted NuGet, npm, and PyPI packages.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Anilduz/SlopSentry/actions/workflows/ci.yml"><img src="https://github.com/Anilduz/SlopSentry/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Anilduz/SlopSentry/releases"><img src="https://img.shields.io/github/v/release/Anilduz/SlopSentry?color=ef4444" alt="Release"></a>
+  <img src="https://img.shields.io/badge/ecosystems-NuGet%20%7C%20npm%20%7C%20PyPI-blue" alt="Ecosystems">
+  <img src="https://img.shields.io/badge/MCP-stdio%20server-111827" alt="MCP Server">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT"></a>
+</p>
+
+<p align="center">
+  <img src="assets/demo.svg" alt="SlopSentry catching hallucinated and typosquatted NuGet, npm, and PyPI packages">
+</p>
+
+SlopSentry checks **NuGet, npm, and PyPI** package ids before they get installed. It catches hallucinated ids that don't exist (*slopsquatting*), typosquats and homoglyph lookalikes, unverified NuGet vendor prefixes, brand-new packages published in the last few days, deprecated/yanked releases, and known vulnerabilities via **OSV.dev** (CVE / GHSA / PYSEC). It runs in four places:
 
 - **as an MCP server (`slopsentry mcp`)**: works out-of-the-box in Claude Desktop, Cursor, GitHub Copilot, Windsurf, and any MCP client (`vet_packages`, `vet_command`, `scan_manifests`);
 - **as an agent hook (`slopsentry hook` / `guard`)**: a Claude Code `PreToolUse` hook (or shell guard) that denies `dotnet add package Newtonsoft.Jsonn`, `npm install expresss`, or `pip install reqeusts` and tells the agent what it probably meant;
-- **in CI (`Anilduz/SlopSentry` GitHub Action)**: scans `.csproj`, `Directory.Packages.props`, `package.json`, `requirements.txt`, and `pyproject.toml` (or only new PR additions) with text, JSON, or SARIF output;
+- **in CI (`Anilduz/SlopSentry` GitHub Action)**: scans `.csproj`, `Directory.Packages.props`, `package.json`, `requirements.txt`, and `pyproject.toml` (or only new PR additions) with PR table comments, text, JSON, or SARIF output;
 - **in the .NET build**: an MSBuild package (`SlopSentry.MSBuild`) that fails the build when a project references a risky NuGet package.
 
 ```text
@@ -48,10 +65,28 @@ Most of that research covers npm and PyPI. NuGet has the same weak spot: anyone 
 
 ## Quick start
 
+### Option A: Standalone binary (no .NET runtime required)
+Download the single-file executable for **Linux (`linux-x64`)**, **macOS (`osx-arm64`)**, or **Windows (`win-x64`)** from the [Releases page](https://github.com/Anilduz/SlopSentry/releases).
+
+### Option B: .NET Global Tool
 ```bash
 dotnet tool install --global SlopSentry
+```
 
-# NuGet, npm, and PyPI checks
+### One-command setup (`slopsentry init`)
+Configure your AI coding tools and CI in seconds (merges cleanly into existing configs without overwriting):
+
+```bash
+slopsentry init --claude          # adds PreToolUse hook to .claude/settings.json
+slopsentry init --cursor          # adds MCP server to .cursor/mcp.json
+slopsentry init --vscode          # adds MCP server to .vscode/mcp.json
+slopsentry init --github-action   # adds .github/workflows/slopsentry.yml with PR comments
+slopsentry init --all             # configures all of the above at once
+```
+
+### Vet packages & scan repositories
+```bash
+# NuGet, npm, and PyPI checks (with live OSV.dev CVE/GHSA lookups)
 slopsentry check Serilog.Sinks.Consol
 slopsentry check --ecosystem npm expresss @tyeps/node
 slopsentry check --ecosystem pypi reqeusts
@@ -60,13 +95,14 @@ slopsentry check npm:lodash@4.17.21 pypi:requests==2.32.3 nuget:Newtonsoft.Json
 # Scan a polyglot repo (.csproj, Directory.Packages.props, package.json, requirements.txt, pyproject.toml)
 slopsentry scan .
 slopsentry scan . --changed --base origin/main   # only packages new compared to a git ref
+slopsentry scan . --format markdown              # GitHub PR summary table
 slopsentry scan . --format sarif --output slopsentry.sarif
 
 # Run as a zero-dependency stdio MCP server
 slopsentry mcp
 ```
 
-SlopSentry needs the .NET 10 runtime. Registry responses are cached on disk for 12 hours (`--cache-ttl-hours`, `--cache-dir`, `--no-cache`).
+Registry and OSV.dev responses are cached on disk for 12 hours (`--cache-ttl-hours`, `--cache-dir`, `--no-cache`, `--no-osv`).
 
 ## MCP Server (Cursor, Claude Desktop, GitHub Copilot, Windsurf)
 
@@ -91,21 +127,28 @@ Add it to your MCP client config (e.g. Claude Desktop `claude_desktop_config.jso
 
 ## GitHub Action
 
-Drop SlopSentry into any C#, Node.js, Python, or polyglot PR workflow:
+Drop SlopSentry into any C#, Node.js, Python, or polyglot PR workflow (or run `slopsentry init --github-action`):
 
 ```yaml
-- uses: actions/checkout@v4
-  with:
-    fetch-depth: 0
+permissions:
+  contents: read
+  pull-requests: write
 
-- uses: Anilduz/SlopSentry@v0.1.0
-  with:
-    path: .
-    changed-only: true
-    fail-on: block
+steps:
+  - uses: actions/checkout@v4
+    with:
+      fetch-depth: 0
+
+  - uses: Anilduz/SlopSentry@v0.2.0
+    with:
+      path: .
+      changed-only: true
+      base-ref: origin/${{ github.base_ref }}
+      fail-on: block
+      comment-on-pr: true
 ```
 
-Set `sarif-file: slopsentry.sarif` and upload it with `github/codeql-action/upload-sarif@v3` to surface findings in GitHub Code Scanning.
+When `comment-on-pr: true` is enabled, SlopSentry posts (and updates in place) a clean Markdown audit table directly on the Pull Request. Set `sarif-file: slopsentry.sarif` and upload it with `github/codeql-action/upload-sarif@v3` to surface findings in GitHub Code Scanning.
 
 ### Exit codes
 

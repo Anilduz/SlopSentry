@@ -1,5 +1,5 @@
 name: 'SlopSentry Package Audit'
-description: 'Vet NuGet, npm, and PyPI packages against slopsquatting, typosquats, brand-new releases, and known vulnerabilities.'
+description: 'Vet NuGet, npm, and PyPI packages against slopsquatting, typosquats, brand-new releases, and OSV.dev vulnerabilities.'
 branding:
   icon: 'shield'
   color: 'red'
@@ -22,13 +22,17 @@ inputs:
     required: false
     default: 'block'
   format:
-    description: 'Output format (text, json, sarif)'
+    description: 'Output format (text, json, sarif, markdown)'
     required: false
     default: 'text'
   sarif-file:
     description: 'Optional file path to write SARIF output for GitHub Code Scanning'
     required: false
     default: ''
+  comment-on-pr:
+    description: 'Post or update a Markdown summary comment on Pull Requests (requires pull-requests: write)'
+    required: false
+    default: 'false'
 
 runs:
   using: 'composite'
@@ -43,16 +47,50 @@ runs:
       run: dotnet build "${{ github.action_path }}/src/SlopSentry.Cli/SlopSentry.Cli.csproj" -c Release -o "${{ runner.temp }}/slopsentry-bin"
 
     - name: Run SlopSentry scan
+      id: scan
       shell: bash
       run: |
-        ARGS=(scan "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}" --format "${{ inputs.format }}")
+        CLI="${{ runner.temp }}/slopsentry-bin/slopsentry.dll"
+        COMMON=(scan "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}")
         if [ "${{ inputs.changed-only }}" = "true" ]; then
-          ARGS+=(--changed --base "${{ inputs.base-ref }}")
+          COMMON+=(--changed --base "${{ inputs.base-ref }}")
         fi
+
+        set +e
         if [ -n "${{ inputs.sarif-file }}" ]; then
-          ARGS=(scan "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}" --format sarif --output "${{ inputs.sarif-file }}")
-          if [ "${{ inputs.changed-only }}" = "true" ]; then
-            ARGS+=(--changed --base "${{ inputs.base-ref }}")
-          fi
+          dotnet "$CLI" "${COMMON[@]}" --format sarif --output "${{ inputs.sarif-file }}"
+          EXIT_CODE=$?
+        else
+          dotnet "$CLI" "${COMMON[@]}" --format "${{ inputs.format }}"
+          EXIT_CODE=$?
         fi
-        dotnet "${{ runner.temp }}/slopsentry-bin/slopsentry.dll" "${ARGS[@]}"
+
+        if [ "${{ inputs.comment-on-pr }}" = "true" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+          dotnet "$CLI" "${COMMON[@]}" --fail-on never --format markdown --output "${{ runner.temp }}/slopsentry-comment.md" || true
+        fi
+        set -e
+        echo "exit-code=$EXIT_CODE" >> "$GITHUB_OUTPUT"
+
+    - name: Comment on Pull Request
+      if: inputs.comment-on-pr == 'true' && github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const file = `${process.env.RUNNER_TEMP}/slopsentry-comment.md`;
+          if (!fs.existsSync(file)) return;
+          const marker = '<!-- slopsentry-pr-comment -->';
+          const body = `${marker}\n${fs.readFileSync(file, 'utf8')}`;
+          const { owner, repo } = context.repo;
+          const issue_number = context.payload.pull_request.number;
+          const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+          const existing = comments.data.find(c => c.body && c.body.includes(marker));
+          if (existing) {
+            await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+          } else {
+            await github.rest.issues.createComment({ owner, repo, issue_number, body });
+          }
+
+    - name: Enforce SlopSentry verdict
+      shell: bash
+      run: exit "${{ steps.scan.outputs.exit-code }}"

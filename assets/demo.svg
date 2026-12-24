@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 390" width="880" height="390" role="img" aria-label="SlopSentry multi-ecosystem terminal demo">
+  <style>
+    .bg { fill: #0d1117; }
+    .bar { fill: #161b22; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 13.5px; }
+    .dim { fill: #8b949e; }
+    .cmd { fill: #e6edf3; font-weight: 600; }
+    .ok { fill: #3fb950; font-weight: 700; }
+    .blk { fill: #f85149; font-weight: 700; }
+    .sug { fill: #58a6ff; font-weight: 600; }
+    .rule { fill: #d29922; }
+    .txt { fill: #c9d1d9; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .l1 { opacity: 0; animation: fadeIn 0.3s ease forwards 0.2s; }
+    .l2 { opacity: 0; animation: fadeIn 0.3s ease forwards 0.8s; }
+    .l3 { opacity: 0; animation: fadeIn 0.3s ease forwards 1.3s; }
+    .l4 { opacity: 0; animation: fadeIn 0.3s ease forwards 1.9s; }
+    .l5 { opacity: 0; animation: fadeIn 0.3s ease forwards 2.5s; }
+    .l6 { opacity: 0; animation: fadeIn 0.3s ease forwards 3.1s; }
+  </style>
+  <rect class="bg" width="880" height="390" rx="12" stroke="#30363d" stroke-width="1.5"/>
+  <path class="bar" d="M0 12 Q0 0 12 0 H868 Q880 0 880 12 V38 H0 Z"/>
+  <circle cx="22" cy="19" r="6" fill="#ff5f56"/>
+  <circle cx="42" cy="19" r="6" fill="#ffbd2e"/>
+  <circle cx="62" cy="19" r="6" fill="#27c93f"/>
+  <text x="440" y="24" text-anchor="middle" class="mono dim">slopsentry — NuGet · npm · PyPI</text>
+
+  <g class="l1">
+    <text x="20" y="68" class="mono dim">$</text>
+    <text x="36" y="68" class="mono cmd">slopsentry check nuget:Newtonsoft.Jsonn npm:expresss pypi:reqeusts npm:lodash</text>
+  </g>
+
+  <g class="l2">
+    <text x="20" y="102" class="mono blk">BLOCK</text>
+    <text x="74" y="102" class="mono cmd">Newtonsoft.Jsonn</text>
+    <text x="74" y="122" class="mono rule">SLOP001 block:</text>
+    <text x="196" y="122" class="mono txt">'Newtonsoft.Jsonn' does not exist on nuget.org (1 edit from 'Newtonsoft.Json').</text>
+    <text x="74" y="140" class="mono sug">did you mean: Newtonsoft.Json</text>
+  </g>
+
+  <g class="l3">
+    <text x="20" y="172" class="mono blk">BLOCK</text>
+    <text x="74" y="172" class="mono cmd">npm:expresss</text>
+    <text x="184" y="172" class="mono dim">(latest 0.0.0)</text>
+    <text x="74" y="192" class="mono rule">SLOP010 block:</text>
+    <text x="196" y="192" class="mono txt">'expresss' is 1 edit away from 'express'.</text>
+    <text x="74" y="210" class="mono sug">did you mean: express</text>
+  </g>
+
+  <g class="l4">
+    <text x="20" y="242" class="mono blk">BLOCK</text>
+    <text x="74" y="242" class="mono cmd">pypi:reqeusts</text>
+    <text x="74" y="262" class="mono rule">SLOP001 block:</text>
+    <text x="196" y="262" class="mono txt">'reqeusts' does not exist on pypi.org (1 edit from 'requests').</text>
+    <text x="74" y="280" class="mono sug">did you mean: requests</text>
+  </g>
+
+  <g class="l5">
+    <text x="20" y="312" class="mono ok">OK</text>
+    <text x="74" y="312" class="mono cmd">npm:lodash</text>
+    <text x="166" y="312" class="mono dim">(latest 4.18.1 — 200M+ monthly downloads)</text>
+  </g>
+
+  <g class="l6">
+    <line x1="20" y1="336" x2="860" y2="336" stroke="#30363d" stroke-width="1"/>
+    <text x="20" y="362" class="mono txt">4 package(s) checked: </text>
+    <text x="206" y="362" class="mono blk">3 blocked</text>
+    <text x="284" y="362" class="mono txt">, 0 warning(s).  </text>
+    <text x="412" y="362" class="mono dim">Exit code: 2 (install prevented)</text>
+  </g>
+</svg>

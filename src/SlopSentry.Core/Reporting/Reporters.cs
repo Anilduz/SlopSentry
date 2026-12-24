@@ -10,6 +10,7 @@ public enum OutputFormat
     Json,
     Sarif,
     MsBuild,
+    Markdown,
 }
 
 public static class Reporter
@@ -26,8 +27,56 @@ public static class Reporter
         OutputFormat.Json => Json(reports),
         OutputFormat.Sarif => Sarif(reports, baseDirectory),
         OutputFormat.MsBuild => MsBuild(reports, failAt),
+        OutputFormat.Markdown => Markdown(reports, baseDirectory),
         _ => Text(reports),
     };
+
+    /// <summary>Markdown summary table designed for GitHub Pull Request comments.</summary>
+    public static string Markdown(IReadOnlyList<PackageReport> reports, string? baseDirectory = null)
+    {
+        var blocked = reports.Count(r => r.Verdict == Severity.Block);
+        var warned = reports.Count(r => r.Verdict == Severity.Warn);
+        var sb = new StringBuilder();
+        var icon = blocked > 0 ? "🛑" : warned > 0 ? "⚠️" : "✅";
+        sb.AppendLine($"### {icon} SlopSentry Package Audit");
+        sb.AppendLine();
+        sb.AppendLine($"**{reports.Count}** package(s) checked: **{blocked}** blocked, **{warned}** warning(s).");
+
+        if (reports.Count == 0)
+        {
+            return sb.ToString();
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("| Verdict | Ecosystem | Package | Details | Suggestion |");
+        sb.AppendLine("|---|---|---|---|---|");
+        foreach (var r in reports)
+        {
+            var badge = r.Verdict switch
+            {
+                Severity.Block => "🛑 `BLOCK`",
+                Severity.Warn => "⚠️ `WARN`",
+                Severity.Info => "ℹ️ `INFO`",
+                _ => "✅ `OK`",
+            };
+            var pkg = r.Query.Version is null ? $"`{r.Query.Id}`" : $"`{r.Query.Id}@{r.Query.Version}`";
+            if (r.Query.Location is { File.Length: > 0 } loc && LooksLikeFile(loc.File))
+            {
+                var rel = ToUri(loc.File, baseDirectory);
+                pkg += loc.Line > 0 ? $"<br/><sub>`{rel}:{loc.Line}`</sub>" : $"<br/><sub>`{rel}`</sub>";
+            }
+            var details = r.Allowlisted
+                ? "Allowlisted"
+                : r.Findings.Count == 0
+                    ? "Verified"
+                    : string.Join("<br/>", r.Findings.Select(f => $"`{f.RuleId}` {EscapeMd(f.Message)}"));
+            var suggestion = r.Suggestion is null ? "—" : $"`{r.Suggestion}`";
+            sb.AppendLine($"| {badge} | `{r.Query.Ecosystem.ToShortName()}` | {pkg} | {details} | {suggestion} |");
+        }
+        return sb.ToString();
+    }
+
+    private static string EscapeMd(string text) => text.Replace("|", "\\|").Replace("\r", "").Replace("\n", " ");
 
     public static string Text(IReadOnlyList<PackageReport> reports)
     {

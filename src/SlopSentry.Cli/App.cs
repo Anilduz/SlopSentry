@@ -29,11 +29,12 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
           slopsentry hook [--on-warn ask|allow|deny]        Claude Code PreToolUse hook (JSON on stdin)
           slopsentry guard [--check-only] -- <command ...>  vet a shell command, then run it
           slopsentry mcp                                    run as a stdio MCP server (Cursor/Claude/Copilot)
+          slopsentry init --claude|--cursor|--vscode|--github-action|--all
           slopsentry rules                                  list rule ids
 
         Options:
           -e, --ecosystem nuget|npm|pypi     registry for 'check' (or prefix ids with npm: / pypi: / nuget:)
-          --format text|json|sarif|msbuild   output format (default text)
+          --format text|json|sarif|msbuild|markdown   output format (default text)
           --output <file>                    write the report to a file instead of stdout
           --fail-on block|warn|never         exit non-zero at this verdict (default block)
           --allowlist <file>                 allowlist (default: nearest .slopsentry-allow)
@@ -44,6 +45,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
           --source <url>                     NuGet v3 service index (default https://api.nuget.org/v3/index.json)
           --npm-registry <url>               npm registry URL (default https://registry.npmjs.org/)
           --pypi-url <url>                   PyPI base URL (default https://pypi.org/)
+          --no-osv                           skip OSV.dev vulnerability lookups
           --cache-dir <dir>                  HTTP cache directory
           --cache-ttl-hours <n>              cache lifetime (default 12)
           --no-cache                         don't read or write the cache
@@ -79,6 +81,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
                 "hook" => await HookAsync(parsed, ct),
                 "guard" => await GuardAsync(parsed, ct),
                 "mcp" => await McpAsync(parsed, ct),
+                "init" => await InitCommand.RunAsync(parsed, Directory.GetCurrentDirectory(), stdout, ct),
                 "rules" => await RulesAsync(),
                 _ => throw new UsageException($"Unknown command '{args[0]}'. Run 'slopsentry --help'."),
             };
@@ -253,6 +256,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
             ServiceIndex = a.Get("--source") is { } source ? new Uri(source) : defaults.ServiceIndex,
             NpmRegistry = a.Get("--npm-registry") is { } npm ? new Uri(npm) : defaults.NpmRegistry,
             PyPiBaseUrl = a.Get("--pypi-url") is { } pypi ? new Uri(pypi) : defaults.PyPiBaseUrl,
+            EnableOsvLookup = !a.Has("--no-osv"),
             WarnAgeDays = a.GetInt("--warn-age-days", 30),
             BlockAgeDays = a.GetInt("--block-age-days", 3),
             MinDownloads = a.GetLong("--min-downloads", 1_000),
@@ -305,7 +309,8 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
             "json" => OutputFormat.Json,
             "sarif" => OutputFormat.Sarif,
             "msbuild" => OutputFormat.MsBuild,
-            var other => throw new UsageException($"Unknown format '{other}'. Use text, json, sarif or msbuild."),
+            "markdown" or "md" => OutputFormat.Markdown,
+            var other => throw new UsageException($"Unknown format '{other}'. Use text, json, sarif, msbuild or markdown."),
         };
         var failAt = FailOn(a) switch
         {

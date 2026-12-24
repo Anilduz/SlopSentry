@@ -11,6 +11,7 @@ public sealed class PackageAnalyzer
     private readonly SentryOptions _options;
     private readonly IReadOnlyDictionary<PackageEcosystem, LookalikeDetector> _detectors;
     private readonly Allowlist _allowlist;
+    private readonly OsvClient? _osv;
 
     public PackageAnalyzer(NuGetFeedClient client, SentryOptions? options = null, Allowlist? allowlist = null, LookalikeDetector? detector = null)
         : this(
@@ -25,11 +26,13 @@ public sealed class PackageAnalyzer
         IReadOnlyDictionary<PackageEcosystem, IRegistryClient> clients,
         SentryOptions? options = null,
         Allowlist? allowlist = null,
-        IReadOnlyDictionary<PackageEcosystem, LookalikeDetector>? detectors = null)
+        IReadOnlyDictionary<PackageEcosystem, LookalikeDetector>? detectors = null,
+        OsvClient? osv = null)
     {
         _clients = clients;
         _options = options ?? new SentryOptions();
         _allowlist = allowlist ?? Allowlist.Empty;
+        _osv = osv;
         _detectors = detectors ?? new Dictionary<PackageEcosystem, LookalikeDetector>
         {
             [PackageEcosystem.NuGet] = LookalikeDetector.For(PackageEcosystem.NuGet),
@@ -51,7 +54,8 @@ public sealed class PackageAnalyzer
             [PackageEcosystem.Npm] = new NpmRegistryClient(http, opts, cache),
             [PackageEcosystem.PyPi] = new PyPiRegistryClient(http, opts, cache),
         };
-        return new PackageAnalyzer(clients, opts, allowlist);
+        var osv = opts.EnableOsvLookup ? new OsvClient(http, opts, cache) : null;
+        return new PackageAnalyzer(clients, opts, allowlist, osv: osv);
     }
 
     public async Task<IReadOnlyList<PackageReport>> AnalyzeManyAsync(IEnumerable<PackageQuery> queries, CancellationToken ct = default)
@@ -111,6 +115,19 @@ public sealed class PackageAnalyzer
             findings.Add(new Finding(Rules.VersionNotFound.Id, Severity.Block,
                 $"'{query.Id}' has no version {query.Version} ({facts.VersionCount} version(s) published).",
                 facts.LatestListedVersion is null ? null : $"{facts.Id}@{facts.LatestListedVersion}"));
+        }
+
+        if (_osv is not null && facts.ResolvedVersion is { Length: > 0 } resolvedVer)
+        {
+            var osvVulns = await _osv.QueryAsync(query.Ecosystem, facts.Id, resolvedVer, ct).ConfigureAwait(false);
+            if (osvVulns.Count > 0)
+            {
+                var merged = facts.Vulnerabilities
+                    .Concat(osvVulns)
+                    .DistinctBy(v => v.AdvisoryUrl, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                facts = facts with { Vulnerabilities = merged };
+            }
         }
 
         AddAgeAndPopularity(facts, findings);

@@ -15,6 +15,12 @@ public sealed record SentryOptions
     /// <summary>The PyPI JSON API base URL.</summary>
     public Uri PyPiBaseUrl { get; init; } = new("https://pypi.org/");
 
+    /// <summary>The OSV.dev API base URL for cross-ecosystem vulnerability checks.</summary>
+    public Uri OsvApiBaseUrl { get; init; } = new("https://api.osv.dev/");
+
+    /// <summary>When true, supplements registry metadata with OSV.dev CVE/GHSA vulnerability lookups.</summary>
+    public bool EnableOsvLookup { get; init; } = true;
+
     /// <summary>Packages whose first version is younger than this get a warning.</summary>
     public int WarnAgeDays { get; init; } = 30;
 

@@ -5,7 +5,8 @@ internal sealed class Arguments
 {
     private static readonly HashSet<string> Flags = new(StringComparer.Ordinal)
     {
-        "--changed", "--no-cache", "--check-only", "--help", "-h", "--quiet", "-q",
+        "--changed", "--no-cache", "--no-osv", "--check-only", "--help", "-h", "--quiet", "-q",
+        "--claude", "--cursor", "--vscode", "--github-action", "--all", "--force",
     };
 
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);
