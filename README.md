@@ -3,11 +3,12 @@
 [![CI](https://github.com/Anilduz/SlopSentry/actions/workflows/ci.yml/badge.svg)](https://github.com/Anilduz/SlopSentry/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-SlopSentry checks NuGet package ids before they get installed. It catches ids that don't exist, typosquats and other lookalikes, unverified ids under reserved prefixes, packages published in the last few days, and versions that are deprecated or have known vulnerabilities. It is built for the case where an AI coding agent picks the package. It runs in three places:
+SlopSentry checks **NuGet, npm, and PyPI** package ids before they get installed. It catches hallucinated ids that don't exist (*slopsquatting*), typosquats and homoglyph lookalikes, unverified NuGet vendor prefixes, brand-new packages published in the last few days, and versions that are deprecated, yanked/unlisted, or have known vulnerabilities. It runs in four places:
 
-- **as an agent hook**: a Claude Code `PreToolUse` hook that denies `dotnet add package Newtonsoft.Jsonn` and tells the agent what it probably meant;
-- **in the build**: an MSBuild package that fails the build when a project references a risky package;
-- **in CI**: a CLI that scans a repository (or only the packages a PR adds) and writes text, JSON or SARIF.
+- **as an MCP server (`slopsentry mcp`)**: works out-of-the-box in Claude Desktop, Cursor, GitHub Copilot, Windsurf, and any MCP client (`vet_packages`, `vet_command`, `scan_manifests`);
+- **as an agent hook (`slopsentry hook` / `guard`)**: a Claude Code `PreToolUse` hook (or shell guard) that denies `dotnet add package Newtonsoft.Jsonn`, `npm install expresss`, or `pip install reqeusts` and tells the agent what it probably meant;
+- **in CI (`Anilduz/SlopSentry` GitHub Action)**: scans `.csproj`, `Directory.Packages.props`, `package.json`, `requirements.txt`, and `pyproject.toml` (or only new PR additions) with text, JSON, or SARIF output;
+- **in the .NET build**: an MSBuild package (`SlopSentry.MSBuild`) that fails the build when a project references a risky NuGet package.
 
 ```text
 $ slopsentry check Newtonsoft.Jsonn Microsoft.Extensions.Logging.Abstraction EntityFrameworkCore.SqlServer
@@ -50,15 +51,61 @@ Most of that research covers npm and PyPI. NuGet has the same weak spot: anyone 
 ```bash
 dotnet tool install --global SlopSentry
 
-slopsentry check Serilog.Sinks.Consol            # one or more ids, id@version also works
-slopsentry check Newtonsoft.Json --version 12.0.1
-slopsentry scan .                                # every *.csproj, Directory.Packages.props, packages.config
-slopsentry scan . --changed --base origin/main   # only packages that are new compared to a git ref
+# NuGet, npm, and PyPI checks
+slopsentry check Serilog.Sinks.Consol
+slopsentry check --ecosystem npm expresss @tyeps/node
+slopsentry check --ecosystem pypi reqeusts
+slopsentry check npm:lodash@4.17.21 pypi:requests==2.32.3 nuget:Newtonsoft.Json
+
+# Scan a polyglot repo (.csproj, Directory.Packages.props, package.json, requirements.txt, pyproject.toml)
+slopsentry scan .
+slopsentry scan . --changed --base origin/main   # only packages new compared to a git ref
 slopsentry scan . --format sarif --output slopsentry.sarif
-slopsentry rules                                 # list rule ids
+
+# Run as a zero-dependency stdio MCP server
+slopsentry mcp
 ```
 
-SlopSentry needs the .NET 10 runtime. Responses from nuget.org are cached on disk for 12 hours (`--cache-ttl-hours`, `--cache-dir`, `--no-cache`).
+SlopSentry needs the .NET 10 runtime. Registry responses are cached on disk for 12 hours (`--cache-ttl-hours`, `--cache-dir`, `--no-cache`).
+
+## MCP Server (Cursor, Claude Desktop, GitHub Copilot, Windsurf)
+
+`slopsentry mcp` runs a zero-dependency stdio MCP server exposing three read-only tools:
+
+- **`vet_packages`** — vet NuGet, npm, or PyPI package ids (with optional versions) before installing.
+- **`vet_command`** — inspect any install command (`dotnet add package`, `npm/pnpm/yarn/bun install|add`, `npx`, `pip/uv/poetry/pipx install|add`) without running it.
+- **`scan_manifests`** — scan a project folder or manifest file across NuGet, npm, and PyPI.
+
+Add it to your MCP client config (e.g. Claude Desktop `claude_desktop_config.json`, Cursor `~/.cursor/mcp.json`, or VS Code `.vscode/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "slopsentry": {
+      "command": "slopsentry",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+## GitHub Action
+
+Drop SlopSentry into any C#, Node.js, Python, or polyglot PR workflow:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+
+- uses: Anilduz/SlopSentry@v0.1.0
+  with:
+    path: .
+    changed-only: true
+    fail-on: block
+```
+
+Set `sarif-file: slopsentry.sarif` and upload it with `github/codeql-action/upload-sarif@v3` to surface findings in GitHub Code Scanning.
 
 ### Exit codes
 
@@ -88,8 +135,12 @@ To vet against your own feed instead, pass `--source https://my.feed/v3/index.js
 
 `slopsentry hook` implements a [Claude Code `PreToolUse` hook](https://code.claude.com/docs/en/hooks). It reads the hook input JSON on stdin and looks at:
 
-- `Bash` / `PowerShell` tool calls: `dotnet add [project] package X`, `dotnet package add X`, `dotnet tool install|update|exec X`, `dnx X`, `nuget install X`, `Install-Package X`, `paket add X`. It also understands chains (`cd src && dotnet add package X`), env prefixes, `bash -c "..."` / `pwsh -Command '...'`, and `-v`/`--version`/`X@1.2.3`;
-- `Edit`, `MultiEdit` and `Write` calls on `*.csproj`, `*.fsproj`, `*.vbproj`, `*.props`, `*.targets` and `packages.config`, for `<PackageReference Include="X">`, `<PackageVersion>`, `<GlobalPackageReference>` and `<package id="X">`. Only ids that are new to the file are checked, so bumping a version is left alone.
+- `Bash` / `PowerShell` tool calls:
+  - **NuGet:** `dotnet add [project] package X`, `dotnet package add X`, `dotnet tool install|update|exec X`, `dnx X`, `nuget install X`, `Install-Package X`, `paket add X`;
+  - **npm:** `npm install|i|add X`, `pnpm add|install X`, `yarn add X`, `bun add|install X`, `npx X`;
+  - **PyPI:** `pip|pip3 install X`, `python -m pip install X`, `uv add|pip install X`, `uvx X`, `poetry add X`, `pipx install|run X`.
+  It also understands chains (`cd src && npm install X`), env prefixes, `bash -c "..."` / `pwsh -Command '...'`, and version specifiers;
+- `Edit`, `MultiEdit` and `Write` calls on `*.csproj`, `*.fsproj`, `*.vbproj`, `*.props`, `*.targets`, `packages.config`, `package.json`, `requirements*.txt`, and `pyproject.toml`. Only ids that are new to the file are checked, so bumping a version is left alone.
 
 When something is blocked it prints the documented decision object and exits 0:
 
@@ -222,12 +273,12 @@ The test fixtures are trimmed copies of real nuget.org responses (`dotnet run sc
 
 ## Türkçe özet
 
-SlopSentry, yapay zekâ kodlama ajanlarının uydurduğu (halüsinasyon), isim benzerliğiyle taklit edilen (typosquatting) ya da şüpheli NuGet paketlerini kurulmadan önce yakalar. Bu saldırıya "slopsquatting" deniyor: modeller var olmayan paket adları öneriyor, saldırganlar da bu adları kaydedip zararlı kod yayınlıyor.
+SlopSentry, yapay zekâ kodlama ajanlarının uydurduğu (halüsinasyon), isim benzerliğiyle taklit edilen (typosquatting) ya da şüpheli **NuGet, npm ve PyPI** paketlerini kurulmadan önce yakalar. Bu saldırıya "slopsquatting" deniyor: modeller var olmayan paket adları öneriyor, saldırganlar da bu adları kaydedip zararlı kod yayınlıyor.
 
-- `slopsentry check <paket>` bir paketi kontrol eder. `slopsentry scan .` projedeki tüm paketleri tarar. `--changed` ile sadece yeni eklenenler raporlanır. Çıktı text, JSON veya SARIF olabilir.
-- `slopsentry hook`, Claude Code `PreToolUse` kancasıdır. `dotnet add package` gibi komutları ve csproj düzenlemelerini yakalar, riskli paketi reddeder ve doğru paketi önerir. Diğer ajanlar için `slopsentry guard` ve `samples/shims` altındaki sarmalayıcı betikler var.
-- `SlopSentry.MSBuild` paketi build sırasında riskli paketlerde derlemeyi durdurur. MSBuild özellikleri ve `.slopsentry-allow` dosyasıyla ayarlanır.
-- Kontroller: paket yok, sürüm yok, homoglif veya geçersiz ad, popüler paket benzeri ad, ayrılmış önek taklidi, doğrulanmamış önek, çok yeni paket, düşük indirme sayısı, kullanımdan kaldırılmış, güvenlik açıklı ve listeden çıkarılmış sürüm.
+- `slopsentry check <paket>` (veya `--ecosystem npm|pypi` / `npm:paket`, `pypi:paket`) paketleri kontrol eder. `slopsentry scan .` projedeki tüm `.csproj`, `Directory.Packages.props`, `package.json`, `requirements.txt` ve `pyproject.toml` dosyalarını tarar. `--changed` ile sadece yeni eklenenler raporlanır.
+- `slopsentry mcp` sıfır-bağımlılık stdio MCP sunucusu olarak Cursor, Claude Desktop, GitHub Copilot ve Windsurf'te doğrudan çalışır (`vet_packages`, `vet_command`, `scan_manifests`).
+- `slopsentry hook`, Claude Code `PreToolUse` kancasıdır; `dotnet add package`, `npm install`, `pip install`, `uv add` gibi komutları ve manifest düzenlemelerini yakalayıp riskli paketi engeller ve doğru paketi önerir.
+- `Anilduz/SlopSentry@v0.1.0` GitHub Action'ı ve `SlopSentry.MSBuild` paketi ile CI ve build aşamasında otomatik koruma sağlar.
 
 ## License
 

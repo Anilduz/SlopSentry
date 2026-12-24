@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using SlopSentry.Hooks;
 using SlopSentry.Manifests;
+using SlopSentry.Mcp;
 using SlopSentry.NuGet;
 using SlopSentry.Reporting;
 
@@ -20,16 +21,18 @@ internal static class ExitCodes
 internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr, HttpMessageHandler? handler = null, TimeProvider? clock = null)
 {
     public const string Usage = """
-        SlopSentry: vet NuGet packages before an AI agent (or you) installs them.
+        SlopSentry: vet NuGet, npm, and PyPI packages before an AI agent (or you) installs them.
 
         Usage:
-          slopsentry check <id>[@version] [<id> ...] [--version <v>]
+          slopsentry check <id>[@version] [<id> ...] [--ecosystem nuget|npm|pypi] [--version <v>]
           slopsentry scan [<path>] [--changed] [--base <git-ref>]
           slopsentry hook [--on-warn ask|allow|deny]        Claude Code PreToolUse hook (JSON on stdin)
           slopsentry guard [--check-only] -- <command ...>  vet a shell command, then run it
+          slopsentry mcp                                    run as a stdio MCP server (Cursor/Claude/Copilot)
           slopsentry rules                                  list rule ids
 
         Options:
+          -e, --ecosystem nuget|npm|pypi     registry for 'check' (or prefix ids with npm: / pypi: / nuget:)
           --format text|json|sarif|msbuild   output format (default text)
           --output <file>                    write the report to a file instead of stdout
           --fail-on block|warn|never         exit non-zero at this verdict (default block)
@@ -38,7 +41,9 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
           --warn-age-days <n>                warn if first published less than n days ago (default 30)
           --block-age-days <n>               block if first published less than n days ago (default 3, 0 = off)
           --min-downloads <n>                warn below n total downloads (default 1000)
-          --source <url>                     v3 service index (default https://api.nuget.org/v3/index.json)
+          --source <url>                     NuGet v3 service index (default https://api.nuget.org/v3/index.json)
+          --npm-registry <url>               npm registry URL (default https://registry.npmjs.org/)
+          --pypi-url <url>                   PyPI base URL (default https://pypi.org/)
           --cache-dir <dir>                  HTTP cache directory
           --cache-ttl-hours <n>              cache lifetime (default 12)
           --no-cache                         don't read or write the cache
@@ -73,6 +78,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
                 "scan" => await ScanAsync(parsed, ct),
                 "hook" => await HookAsync(parsed, ct),
                 "guard" => await GuardAsync(parsed, ct),
+                "mcp" => await McpAsync(parsed, ct),
                 "rules" => await RulesAsync(),
                 _ => throw new UsageException($"Unknown command '{args[0]}'. Run 'slopsentry --help'."),
             };
@@ -91,10 +97,19 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
 
     private async Task<int> CheckAsync(Arguments a, CancellationToken ct)
     {
+        var defaultEcosystem = PackageEcosystem.NuGet;
+        if (a.Get("--ecosystem", "-e") is { } ecoArg)
+        {
+            if (!PackageEcosystemExtensions.TryParse(ecoArg, out defaultEcosystem))
+            {
+                throw new UsageException($"Unknown ecosystem '{ecoArg}'. Use nuget, npm, or pypi.");
+            }
+        }
+
         var queries = new List<PackageQuery>();
         foreach (var p in a.Positionals)
         {
-            queries.Add(ParseSpec(p, a.Get("--version", "-v")));
+            queries.Add(ParseSpec(p, a.Get("--version", "-v"), defaultEcosystem));
         }
         if (a.Get("--from-file") is { } listFile)
         {
@@ -102,7 +117,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
             {
                 throw new UsageException($"File not found: {listFile}");
             }
-            queries.AddRange(ReadSpecFile(listFile));
+            queries.AddRange(ReadSpecFile(listFile, defaultEcosystem));
         }
         if (queries.Count == 0)
         {
@@ -188,7 +203,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
         if (intents.Count > 0)
         {
             var analyzer = CreateAnalyzer(a, Directory.GetCurrentDirectory());
-            var reports = await AnalyzeDedupedAsync(analyzer, intents.Select(i => new PackageQuery(i.Id, i.Version)).ToList(), ct);
+            var reports = await AnalyzeDedupedAsync(analyzer, intents.Select(i => new PackageQuery(i.Id, i.Version, Ecosystem: i.Ecosystem)).ToList(), ct);
             await stderr.WriteAsync(Reporter.Text(reports));
             var code = ExitCodeFor(a, reports);
             if (code != ExitCodes.Ok)
@@ -212,6 +227,15 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
         return process.ExitCode;
     }
 
+    private async Task<int> McpAsync(Arguments a, CancellationToken ct)
+    {
+        var cwd = Directory.GetCurrentDirectory();
+        var analyzer = CreateAnalyzer(a, cwd);
+        var server = new McpServer((queries, token) => AnalyzeDedupedAsync(analyzer, queries, token), cwd);
+        await server.RunAsync(stdin, stdout, ct);
+        return ExitCodes.Ok;
+    }
+
     private async Task<int> RulesAsync()
     {
         foreach (var rule in Rules.All)
@@ -223,9 +247,12 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
 
     private PackageAnalyzer CreateAnalyzer(Arguments a, string directory)
     {
+        var defaults = new SentryOptions();
         var options = new SentryOptions
         {
-            ServiceIndex = a.Get("--source") is { } source ? new Uri(source) : new SentryOptions().ServiceIndex,
+            ServiceIndex = a.Get("--source") is { } source ? new Uri(source) : defaults.ServiceIndex,
+            NpmRegistry = a.Get("--npm-registry") is { } npm ? new Uri(npm) : defaults.NpmRegistry,
+            PyPiBaseUrl = a.Get("--pypi-url") is { } pypi ? new Uri(pypi) : defaults.PyPiBaseUrl,
             WarnAgeDays = a.GetInt("--warn-age-days", 30),
             BlockAgeDays = a.GetInt("--block-age-days", 3),
             MinDownloads = a.GetLong("--min-downloads", 1_000),
@@ -240,7 +267,6 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
         }
 
         var http = handler is null ? NuGetFeedClient.CreateDefaultHttpClient() : new HttpClient(handler, disposeHandler: false);
-        var client = new NuGetFeedClient(http, options, cache);
 
         var allowlistPath = a.Get("--allowlist") ?? Allowlist.Discover(directory);
         Allowlist allowlist;
@@ -256,19 +282,19 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
         {
             throw new UsageException($"Allowlist not found: {allowlistPath}");
         }
-        return new PackageAnalyzer(client, options, allowlist);
+        return PackageAnalyzer.CreateMultiEcosystem(http, options, cache, allowlist);
     }
 
-    /// <summary>Analyzes each distinct id/version once, then maps results back to every location.</summary>
+    /// <summary>Analyzes each distinct ecosystem/id/version once, then maps results back to every location.</summary>
     private static async Task<IReadOnlyList<PackageReport>> AnalyzeDedupedAsync(PackageAnalyzer analyzer, IReadOnlyList<PackageQuery> queries, CancellationToken ct)
     {
         var distinct = queries
             .Select(q => q with { Location = null })
-            .DistinctBy(q => (q.Id.ToLowerInvariant(), q.Version?.ToLowerInvariant()))
+            .DistinctBy(q => (q.Ecosystem, q.Id.ToLowerInvariant(), q.Version?.ToLowerInvariant()))
             .ToList();
         var analyzed = await analyzer.AnalyzeManyAsync(distinct, ct);
-        var byKey = analyzed.ToDictionary(r => (r.Query.Id.ToLowerInvariant(), r.Query.Version?.ToLowerInvariant()));
-        return queries.Select(q => byKey[(q.Id.ToLowerInvariant(), q.Version?.ToLowerInvariant())] with { Query = q }).ToList();
+        var byKey = analyzed.ToDictionary(r => (r.Query.Ecosystem, r.Query.Id.ToLowerInvariant(), r.Query.Version?.ToLowerInvariant()));
+        return queries.Select(q => byKey[(q.Ecosystem, q.Id.ToLowerInvariant(), q.Version?.ToLowerInvariant())] with { Query = q }).ToList();
     }
 
     private async Task WriteReportAsync(Arguments a, IReadOnlyList<PackageReport> reports, string baseDir)
@@ -317,12 +343,35 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
         };
     }
 
-    internal static PackageQuery ParseSpec(string spec, string? version = null)
+    internal static PackageQuery ParseSpec(string spec, string? version = null, PackageEcosystem defaultEcosystem = PackageEcosystem.NuGet)
     {
-        var at = spec.IndexOf('@');
-        return at > 0
-            ? new PackageQuery(spec[..at].Trim(), spec[(at + 1)..].Trim())
-            : new PackageQuery(spec.Trim(), version);
+        var ecosystem = defaultEcosystem;
+        var body = spec.Trim();
+
+        var colon = body.IndexOf(':');
+        if (colon > 0 && PackageEcosystemExtensions.TryParse(body[..colon], out var parsedEco))
+        {
+            ecosystem = parsedEco;
+            body = body[(colon + 1)..].Trim();
+        }
+
+        // For scoped npm packages like "@types/node@20.0.0", skip the leading "@scope/".
+        var searchFrom = ecosystem == PackageEcosystem.Npm && body.StartsWith('@')
+            ? Math.Max(0, body.IndexOf('/') + 1)
+            : 0;
+        var at = body.IndexOf('@', searchFrom);
+        if (at > 0)
+        {
+            return new PackageQuery(body[..at].Trim(), body[(at + 1)..].Trim(), Ecosystem: ecosystem);
+        }
+
+        if (ecosystem == PackageEcosystem.PyPi && body.Contains("==", StringComparison.Ordinal))
+        {
+            var eq = body.IndexOf("==", StringComparison.Ordinal);
+            return new PackageQuery(body[..eq].Trim(), body[(eq + 2)..].Trim(), Ecosystem: ecosystem);
+        }
+
+        return new PackageQuery(body, version, Ecosystem: ecosystem);
     }
 
     /// <summary>
@@ -330,7 +379,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
     /// "id|version|project" lines, and "id|version|project|central" for Central Package Management versions,
     /// which fill in references that have no version of their own.
     /// </summary>
-    internal static IReadOnlyList<PackageQuery> ReadSpecFile(string path)
+    internal static IReadOnlyList<PackageQuery> ReadSpecFile(string path, PackageEcosystem defaultEcosystem = PackageEcosystem.NuGet)
     {
         var queries = new List<PackageQuery>();
         var central = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -357,7 +406,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
             string? version = NuGet.VersionUtil.TryGetExact(versionField, out var exact) ? exact
                 : words.Length > 1 ? words[1]
                 : null;
-            var query = ParseSpec(words[0], version);
+            var query = ParseSpec(words[0], version, defaultEcosystem);
             if (parts.Length > 2 && parts[2].Trim().Length > 0)
             {
                 query = query with { Location = new SourceLocation(parts[2].Trim()) };
@@ -365,7 +414,7 @@ internal sealed class App(TextReader stdin, TextWriter stdout, TextWriter stderr
             queries.Add(query);
         }
         return queries
-            .Select(q => q.Version is null && central.TryGetValue(q.Id, out var v) ? q with { Version = v } : q)
+            .Select(q => q.Ecosystem == PackageEcosystem.NuGet && q.Version is null && central.TryGetValue(q.Id, out var v) ? q with { Version = v } : q)
             .ToList();
     }
 

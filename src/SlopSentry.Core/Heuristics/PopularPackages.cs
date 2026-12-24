@@ -18,17 +18,28 @@ public sealed class PopularPackages
     public static IReadOnlyList<string> VendorSegments { get; } =
         ["microsoft", "system", "azure", "awssdk", "amazon", "google", "newtonsoft", "nuget", "serilog"];
 
-    private static readonly Lazy<PopularPackages> LazyDefault = new(LoadEmbedded);
+    /// <summary>Well-known npm scopes that attackers frequently imitate.</summary>
+    public static IReadOnlyList<string> PopularNpmScopes { get; } =
+    [
+        "@types", "@babel", "@angular", "@aws-sdk", "@azure", "@anthropic-ai", "@modelcontextprotocol",
+        "@google", "@nestjs", "@tanstack", "@testing-library", "@reduxjs", "@prisma", "@sentry", "@trpc", "@ai-sdk",
+    ];
 
-    private readonly Dictionary<string, string> _byLower;
+    private static readonly Lazy<PopularPackages> LazyDefault = new(() => LoadEmbedded("SlopSentry.top-packages.txt", PackageEcosystem.NuGet));
+    private static readonly Lazy<PopularPackages> LazyNpm = new(() => LoadEmbedded("SlopSentry.top-npm-packages.txt", PackageEcosystem.Npm));
+    private static readonly Lazy<PopularPackages> LazyPyPi = new(() => LoadEmbedded("SlopSentry.top-pypi-packages.txt", PackageEcosystem.PyPi));
+
+    private readonly PackageEcosystem _ecosystem;
+    private readonly Dictionary<string, string> _byCanonical;
     private readonly Dictionary<string, string> _bySeparatorless;
     private readonly Dictionary<string, string> _bySkeleton;
     private readonly Dictionary<string, string> _bySortedSegments;
 
-    public PopularPackages(IEnumerable<string> ids)
+    public PopularPackages(IEnumerable<string> ids, PackageEcosystem ecosystem = PackageEcosystem.NuGet)
     {
+        _ecosystem = ecosystem;
         Ids = ids.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => i.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        _byLower = Ids.ToDictionary(i => i.ToLowerInvariant(), i => i);
+        _byCanonical = FirstWins(Ids, CanonicalKey);
         _bySeparatorless = FirstWins(Ids, NameSimilarity.StripSeparators);
         _bySkeleton = FirstWins(Ids, NameSimilarity.Skeleton);
         _bySortedSegments = FirstWins(Ids.Where(i => NameSimilarity.Segments(i).Length > 1),
@@ -46,12 +57,23 @@ public sealed class PopularPackages
 
     public static PopularPackages Default => LazyDefault.Value;
 
+    public static PopularPackages For(PackageEcosystem ecosystem) => ecosystem switch
+    {
+        PackageEcosystem.Npm => LazyNpm.Value,
+        PackageEcosystem.PyPi => LazyPyPi.Value,
+        _ => LazyDefault.Value,
+    };
+
+    public PackageEcosystem Ecosystem => _ecosystem;
+
     /// <summary>Ids in popularity order (most downloaded first).</summary>
     public IReadOnlyList<string> Ids { get; }
 
     public IReadOnlySet<string> Families { get; }
 
-    public bool Contains(string id) => _byLower.ContainsKey(id.ToLowerInvariant());
+    public bool Contains(string id) => _byCanonical.ContainsKey(CanonicalKey(id));
+
+    public string? FindExact(string id) => _byCanonical.GetValueOrDefault(CanonicalKey(id));
 
     public string? BySeparatorless(string id) => _bySeparatorless.GetValueOrDefault(NameSimilarity.StripSeparators(id));
 
@@ -60,13 +82,20 @@ public sealed class PopularPackages
     public string? BySortedSegments(string id) =>
         _bySortedSegments.GetValueOrDefault(string.Join('.', NameSimilarity.Segments(id).Order(StringComparer.Ordinal)));
 
-    public static PopularPackages LoadEmbedded()
+    public static PopularPackages LoadEmbedded() => LoadEmbedded("SlopSentry.top-packages.txt", PackageEcosystem.NuGet);
+
+    public static PopularPackages LoadEmbedded(string resourceName, PackageEcosystem ecosystem)
     {
-        using var stream = typeof(PopularPackages).Assembly.GetManifestResourceStream("SlopSentry.top-packages.txt")
-            ?? throw new InvalidOperationException("Embedded top-packages list is missing.");
+        using var stream = typeof(PopularPackages).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"Embedded package list '{resourceName}' is missing.");
         using var reader = new StreamReader(stream);
-        return new PopularPackages(ReadList(reader));
+        return new PopularPackages(ReadList(reader), ecosystem);
     }
+
+    private string CanonicalKey(string id) =>
+        _ecosystem == PackageEcosystem.PyPi
+            ? Registries.PyPiRegistryClient.NormalizePep503(id)
+            : id.ToLowerInvariant();
 
     public static IEnumerable<string> ReadList(TextReader reader)
     {

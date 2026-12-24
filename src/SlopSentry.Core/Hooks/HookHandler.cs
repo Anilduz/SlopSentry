@@ -51,7 +51,7 @@ public sealed class HookHandler(Func<IReadOnlyList<PackageQuery>, CancellationTo
                 return command is null
                     ? []
                     : CommandParser.Parse(command)
-                        .Select(i => new PackageQuery(i.Id, i.Version, new SourceLocation(i.Via)))
+                        .Select(i => new PackageQuery(i.Id, i.Version, new SourceLocation(i.Via), i.Ecosystem))
                         .ToList();
             }
             case "Write":
@@ -159,8 +159,13 @@ public sealed class HookHandler(Func<IReadOnlyList<PackageQuery>, CancellationTo
                 sb.Append($" Did you mean '{suggestion}'?");
             }
         }
+        var registries = string.Join(" / ", reports.Select(r => r.Query.Ecosystem.DefaultRegistryName()).Distinct(StringComparer.Ordinal));
+        if (string.IsNullOrEmpty(registries))
+        {
+            registries = "nuget.org";
+        }
         sb.Append(decision == "deny"
-            ? "\nDo not retry with a similar name. Verify the package on nuget.org, use the suggested package, or ask the user. If it is intended (e.g. an internal package), add it to .slopsentry-allow."
+            ? $"\nDo not retry with a similar name. Verify the package on {registries}, use the suggested package, or ask the user. If it is intended (e.g. an internal package), add it to .slopsentry-allow."
             : "\nConfirm the package is the one you intend before installing.");
         return sb.ToString();
     }

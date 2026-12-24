@@ -12,13 +12,13 @@ public static class Rules
         "The package exists but the requested version was never published.");
 
     public static readonly RuleDescriptor InvalidId = new("SLOP003", "InvalidPackageId", Severity.Block,
-        "The id contains characters NuGet does not allow, often look-alike Unicode letters (homoglyphs).");
+        "The id contains characters the registry does not allow, often look-alike Unicode letters (homoglyphs).");
 
     public static readonly RuleDescriptor Lookalike = new("SLOP010", "LookalikeOfPopularPackage", Severity.Block,
         "The id is a near-miss of a popular package: small edit distance, homoglyph, separator swap, reordered or decorated name.");
 
     public static readonly RuleDescriptor PrefixLookalike = new("SLOP011", "LookalikeOfReservedPrefix", Severity.Block,
-        "The id starts with a misspelling of a well-known vendor prefix such as Microsoft., System. or Azure.");
+        "The id starts with a misspelling of a well-known vendor prefix or scope such as Microsoft., System., Azure. or @types/.");
 
     public static readonly RuleDescriptor UnverifiedPrefix = new("SLOP012", "UnverifiedReservedPrefix", Severity.Block,
         "The id uses a well-known vendor prefix, but nuget.org does not mark it as coming from the verified prefix owner.");

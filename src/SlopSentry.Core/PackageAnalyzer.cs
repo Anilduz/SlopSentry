@@ -1,22 +1,57 @@
 using SlopSentry.Heuristics;
 using SlopSentry.NuGet;
+using SlopSentry.Registries;
 
 namespace SlopSentry;
 
 /// <summary>Turns registry facts and name heuristics into a verdict for each package.</summary>
 public sealed class PackageAnalyzer
 {
-    private readonly NuGetFeedClient _client;
+    private readonly IReadOnlyDictionary<PackageEcosystem, IRegistryClient> _clients;
     private readonly SentryOptions _options;
-    private readonly LookalikeDetector _detector;
+    private readonly IReadOnlyDictionary<PackageEcosystem, LookalikeDetector> _detectors;
     private readonly Allowlist _allowlist;
 
     public PackageAnalyzer(NuGetFeedClient client, SentryOptions? options = null, Allowlist? allowlist = null, LookalikeDetector? detector = null)
+        : this(
+            new Dictionary<PackageEcosystem, IRegistryClient> { [PackageEcosystem.NuGet] = client },
+            options,
+            allowlist,
+            detector is null ? null : new Dictionary<PackageEcosystem, LookalikeDetector> { [PackageEcosystem.NuGet] = detector })
     {
-        _client = client;
+    }
+
+    public PackageAnalyzer(
+        IReadOnlyDictionary<PackageEcosystem, IRegistryClient> clients,
+        SentryOptions? options = null,
+        Allowlist? allowlist = null,
+        IReadOnlyDictionary<PackageEcosystem, LookalikeDetector>? detectors = null)
+    {
+        _clients = clients;
         _options = options ?? new SentryOptions();
         _allowlist = allowlist ?? Allowlist.Empty;
-        _detector = detector ?? new LookalikeDetector();
+        _detectors = detectors ?? new Dictionary<PackageEcosystem, LookalikeDetector>
+        {
+            [PackageEcosystem.NuGet] = LookalikeDetector.For(PackageEcosystem.NuGet),
+            [PackageEcosystem.Npm] = LookalikeDetector.For(PackageEcosystem.Npm),
+            [PackageEcosystem.PyPi] = LookalikeDetector.For(PackageEcosystem.PyPi),
+        };
+    }
+
+    public static PackageAnalyzer CreateMultiEcosystem(
+        HttpClient http,
+        SentryOptions? options = null,
+        IResponseCache? cache = null,
+        Allowlist? allowlist = null)
+    {
+        var opts = options ?? new SentryOptions();
+        var clients = new Dictionary<PackageEcosystem, IRegistryClient>
+        {
+            [PackageEcosystem.NuGet] = new NuGetFeedClient(http, opts, cache),
+            [PackageEcosystem.Npm] = new NpmRegistryClient(http, opts, cache),
+            [PackageEcosystem.PyPi] = new PyPiRegistryClient(http, opts, cache),
+        };
+        return new PackageAnalyzer(clients, opts, allowlist);
     }
 
     public async Task<IReadOnlyList<PackageReport>> AnalyzeManyAsync(IEnumerable<PackageQuery> queries, CancellationToken ct = default)
@@ -35,21 +70,29 @@ public sealed class PackageAnalyzer
             return new PackageReport(query, Severity.Pass, [], null, Allowlisted: true);
         }
 
-        if (!NameSimilarity.IsValidPackageId(query.Id))
+        var detector = DetectorFor(query.Ecosystem);
+
+        if (!NameSimilarity.IsValidPackageId(query.Id, query.Ecosystem))
         {
-            return InvalidId(query);
+            return InvalidId(query, detector);
         }
 
-        var facts = await _client.GetFactsAsync(query, ct).ConfigureAwait(false);
+        if (!_clients.TryGetValue(query.Ecosystem, out var client))
+        {
+            return Report(query, [new Finding(Rules.LookupFailed.Id, Severity.Warn,
+                $"No registry client configured for ecosystem '{query.Ecosystem.ToShortName()}'.")], null);
+        }
+
+        var facts = await client.GetFactsAsync(query, ct).ConfigureAwait(false);
         var findings = new List<Finding>();
-        var lookalike = _detector.Detect(query.Id);
+        var lookalike = detector.Detect(query.Id);
 
         if (facts.LookupError is not null)
         {
             findings.Add(new Finding(Rules.LookupFailed.Id, Severity.Warn, $"Could not vet '{query.Id}': {facts.LookupError}"));
             if (lookalike is not null)
             {
-                findings.Add(LookalikeFinding(query, lookalike, facts, establishedKnown: false));
+                findings.Add(LookalikeFinding(query, lookalike, facts, detector, establishedKnown: false));
             }
             return Report(query, findings, facts);
         }
@@ -58,8 +101,8 @@ public sealed class PackageAnalyzer
         {
             var hint = lookalike is null ? "" : $" It is {lookalike.Detail}.";
             findings.Add(new Finding(Rules.NotFound.Id, Severity.Block,
-                $"'{query.Id}' does not exist on {FeedName}. It may be a hallucinated name that anyone could register.{hint}",
-                SuggestionFor(query.Id, lookalike)));
+                $"'{query.Id}' does not exist on {client.FeedName}. It may be a hallucinated name that anyone could register.{hint}",
+                SuggestionFor(query.Id, lookalike, detector)));
             return Report(query, findings, facts);
         }
 
@@ -71,12 +114,15 @@ public sealed class PackageAnalyzer
         }
 
         AddAgeAndPopularity(facts, findings);
-        AddVersionHealth(facts, findings);
-        AddPrefixOwnership(query, facts, findings);
+        AddVersionHealth(facts, client.FeedName, findings);
+        if (query.Ecosystem == PackageEcosystem.NuGet)
+        {
+            AddPrefixOwnership(query, facts, findings);
+        }
 
         if (lookalike is not null)
         {
-            findings.Add(LookalikeFinding(query, lookalike, facts, establishedKnown: true));
+            findings.Add(LookalikeFinding(query, lookalike, facts, detector, establishedKnown: true));
         }
 
         if (facts.SearchError is not null)
@@ -88,14 +134,21 @@ public sealed class PackageAnalyzer
         return Report(query, findings, facts);
     }
 
-    private string FeedName => _options.ServiceIndex.Host == "api.nuget.org" ? "nuget.org" : _options.ServiceIndex.Host;
+    private LookalikeDetector DetectorFor(PackageEcosystem ecosystem) =>
+        _detectors.TryGetValue(ecosystem, out var d) ? d : LookalikeDetector.For(ecosystem);
 
-    private PackageReport InvalidId(PackageQuery query)
+    private static PackageReport InvalidId(PackageQuery query, LookalikeDetector detector)
     {
-        var glyph = _detector.Popular.BySkeleton(query.Id);
+        var glyph = detector.Popular.BySkeleton(query.Id);
+        var ecosystemLabel = query.Ecosystem switch
+        {
+            PackageEcosystem.Npm => "npm",
+            PackageEcosystem.PyPi => "PyPI",
+            _ => "NuGet",
+        };
         var message = NameSimilarity.IsAscii(query.Id)
-            ? $"'{query.Id}' is not a valid NuGet package id."
-            : $"'{query.Id}' contains non-ASCII characters; NuGet ids are ASCII, so this is likely a homoglyph trick.";
+            ? $"'{query.Id}' is not a valid {ecosystemLabel} package id."
+            : $"'{query.Id}' contains non-ASCII characters; {ecosystemLabel} ids are ASCII, so this is likely a homoglyph trick.";
         if (glyph is not null)
         {
             message += $" It is visually identical to '{glyph}'.";
@@ -128,14 +181,14 @@ public sealed class PackageAnalyzer
         }
     }
 
-    private void AddVersionHealth(PackageFacts facts, List<Finding> findings)
+    private void AddVersionHealth(PackageFacts facts, string feedName, List<Finding> findings)
     {
         var label = facts.ResolvedVersion is null ? facts.Id : $"{facts.Id} {facts.ResolvedVersion}";
 
         if (!facts.AnyListedVersion)
         {
             findings.Add(new Finding(Rules.Unlisted.Id, Severity.Warn,
-                $"Every version of '{facts.Id}' is unlisted. Owners and nuget.org unlist broken or malicious releases."));
+                $"Every version of '{facts.Id}' is unlisted. Owners and {feedName} unlist broken or malicious releases."));
         }
         else if (facts.Listed == false)
         {
@@ -179,7 +232,7 @@ public sealed class PackageAnalyzer
             + (facts.Owners.Count > 0 ? $" (owners: {string.Join(", ", facts.Owners)})." : ".")));
     }
 
-    private Finding LookalikeFinding(PackageQuery query, LookalikeMatch match, PackageFacts facts, bool establishedKnown)
+    private Finding LookalikeFinding(PackageQuery query, LookalikeMatch match, PackageFacts facts, LookalikeDetector detector, bool establishedKnown)
     {
         var rule = match.Kind is LookalikeKind.PrefixTypo or LookalikeKind.PrefixGlued ? Rules.PrefixLookalike : Rules.Lookalike;
         var severity = match.Kind is LookalikeKind.Decorated or LookalikeKind.PrefixGlued or LookalikeKind.MissingPrefix
@@ -198,30 +251,42 @@ public sealed class PackageAnalyzer
         }
 
         var note = severity == Severity.Info ? " It is widely used, so this is probably a legitimate sibling package." : "";
-        return new Finding(rule.Id, severity, $"'{query.Id}' is {match.Detail}.{note}", SuggestionFor(query.Id, match));
+        return new Finding(rule.Id, severity, $"'{query.Id}' is {match.Detail}.{note}", SuggestionFor(query.Id, match, detector));
     }
 
     private bool IsEstablished(PackageFacts facts) =>
         facts.Verified == true || facts.TotalDownloads >= _options.EstablishedDownloads;
 
-    private string? SuggestionFor(string id, LookalikeMatch? match)
+    private static string? SuggestionFor(string id, LookalikeMatch? match, LookalikeDetector detector)
     {
-        if (match is not null && !match.Target.EndsWith('.'))
+        if (match is not null && !match.Target.EndsWith('.') && !match.Target.EndsWith('/'))
         {
             return match.Target;
         }
-        if (match is not null)
+        if (match is not null && match.Target.EndsWith('/'))
+        {
+            var slash = id.IndexOf('/');
+            if (slash > 0)
+            {
+                var corrected = match.Target + id[(slash + 1)..];
+                if (detector.Popular.FindExact(corrected) is { } exact)
+                {
+                    return exact;
+                }
+            }
+        }
+        if (match is not null && match.Target.EndsWith('.'))
         {
             // Prefix match: swap the bad leading segment(s) for the real prefix and see if that is a known package.
             var targetSegments = match.Target.TrimEnd('.').Split('.').Length;
             var rest = string.Join('.', id.Split('.').Skip(targetSegments));
             var corrected = match.Target + rest;
-            if (_detector.Popular.Contains(corrected))
+            if (detector.Popular.Contains(corrected))
             {
-                return _detector.Popular.Ids.First(i => i.Equals(corrected, StringComparison.OrdinalIgnoreCase));
+                return detector.Popular.Ids.First(i => i.Equals(corrected, StringComparison.OrdinalIgnoreCase));
             }
         }
-        return _detector.Nearest(id, 1).FirstOrDefault();
+        return detector.Nearest(id, 1).FirstOrDefault();
     }
 
     private static string Ago(int days) => days switch

@@ -11,7 +11,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Anilduz/SlopSentry</RepositoryUrl>
     <PackageProjectUrl>https://github.com/Anilduz/SlopSentry</PackageProjectUrl>
-    <PackageTags>nuget;security;supply-chain;slopsquatting;typosquatting;ai;agents;claude-code</PackageTags>
+    <PackageTags>nuget;npm;pypi;mcp;security;supply-chain;slopsquatting;typosquatting;ai;agents;claude-code</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup Condition="'$(IsPackable)' != 'false'">

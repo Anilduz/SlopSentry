@@ -8,6 +8,7 @@ public static class ManifestScanner
     private static readonly HashSet<string> SkippedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
         "bin", "obj", ".git", ".vs", ".idea", "node_modules", "packages", "TestResults",
+        ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache", "dist", "build",
     };
 
     public static IReadOnlyList<string> FindManifests(string root)
@@ -45,7 +46,7 @@ public static class ManifestScanner
         return found;
     }
 
-    /// <summary>Project files plus the props/targets files that commonly carry package items.</summary>
+    /// <summary>Project files and dependency manifests across NuGet, npm, and PyPI.</summary>
     public static bool IsScannedManifest(string path)
     {
         var name = Path.GetFileName(path);
@@ -56,7 +57,10 @@ public static class ManifestScanner
             || name.Equals("Directory.Packages.props", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Directory.Build.props", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Directory.Build.targets", StringComparison.OrdinalIgnoreCase)
-            || name.Equals("packages.config", StringComparison.OrdinalIgnoreCase);
+            || name.Equals("packages.config", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("package.json", StringComparison.OrdinalIgnoreCase)
+            || ManifestReader.IsRequirementsFileName(name)
+            || name.Equals("pyproject.toml", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Reads every manifest and resolves central package versions.</summary>
@@ -79,7 +83,7 @@ public static class ManifestScanner
 
         var tracked = Git(top, "ls-tree", "-r", "--name-only", baseRef)
             ?? throw new InvalidOperationException($"git ref '{baseRef}' not found.");
-        var baseIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var baseIds = new HashSet<(PackageEcosystem, string)>();
         foreach (var path in tracked.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             if (!IsScannedManifest(path))
@@ -93,10 +97,10 @@ public static class ManifestScanner
             }
             foreach (var r in ManifestReader.Parse(content, path))
             {
-                baseIds.Add(r.Id);
+                baseIds.Add((r.Ecosystem, r.Id.ToLowerInvariant()));
             }
         }
-        return references.Where(r => !baseIds.Contains(r.Id)).ToList();
+        return references.Where(r => !baseIds.Contains((r.Ecosystem, r.Id.ToLowerInvariant()))).ToList();
     }
 
     private static string? Git(string workDir, params string[] args)
