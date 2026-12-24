@@ -3,7 +3,7 @@ using System.Text;
 namespace SlopSentry.Hooks;
 
 /// <summary>A package install that a shell command would perform.</summary>
-public sealed record InstallIntent(string Id, string? Version, string Via);
+public sealed record InstallIntent(string Id, string? Version, string Via, PackageEcosystem Ecosystem = PackageEcosystem.NuGet);
 
 /// <summary>
 /// Recognizes package installs inside shell command lines (bash or PowerShell), including chains like
@@ -92,7 +92,345 @@ public static class CommandParser
                     AddFirstPositional(args, 1, "paket add", intents);
                 }
                 break;
+            case "npm":
+                InspectNpmLike(args, "npm", intents, allowInstallVerb: true);
+                break;
+            case "pnpm":
+                InspectNpmLike(args, "pnpm", intents, allowInstallVerb: true);
+                break;
+            case "yarn":
+                InspectNpmLike(args, "yarn", intents, allowInstallVerb: false);
+                break;
+            case "bun":
+                InspectNpmLike(args, "bun", intents, allowInstallVerb: true);
+                break;
+            case "npx":
+                InspectNpx(args, intents);
+                break;
+            case "pip" or "pip3":
+                InspectPip(args, exe, intents);
+                break;
+            case "python" or "python3" or "py":
+                InspectPython(args, intents);
+                break;
+            case "uv":
+                InspectUv(args, intents);
+                break;
+            case "uvx":
+                InspectUvx(args, intents);
+                break;
+            case "poetry":
+                if (args.Count > 0 && args[0].Equals("add", StringComparison.OrdinalIgnoreCase))
+                {
+                    AddPyPiSpecs(args, 1, "poetry add", intents);
+                }
+                break;
+            case "pipx":
+                if (args.Count > 0 && args[0].ToLowerInvariant() is "install" or "run")
+                {
+                    AddPyPiSpecs(args, 1, $"pipx {args[0].ToLowerInvariant()}", intents, singleOnly: true);
+                }
+                break;
         }
+    }
+
+    private static readonly HashSet<string> NpmValueOptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "--registry", "--prefix", "-C", "--dir", "--filter", "-w", "--workspace", "--tag", "--cache", "--cwd",
+    };
+
+    private static readonly HashSet<string> PipValueOptions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "-r", "--requirement", "-c", "--constraint", "-e", "--editable", "-i", "--index-url", "--extra-index-url",
+        "-f", "--find-links", "-t", "--target", "--prefix", "--root", "--python", "-p", "--group", "--extra",
+        "--cache-dir", "--platform", "--python-version", "--implementation", "--abi", "--trusted-host", "--from",
+    };
+
+    private static void InspectNpmLike(List<string> args, string tool, List<InstallIntent> intents, bool allowInstallVerb)
+    {
+        if (args.Count == 0)
+        {
+            return;
+        }
+        var verb = args[0].ToLowerInvariant();
+        var isInstall = verb == "add" || (allowInstallVerb && verb is "install" or "i" or "isntall");
+        if (!isInstall)
+        {
+            return;
+        }
+        AddNpmSpecs(args, 1, $"{tool} {verb}", intents);
+    }
+
+    private static void InspectNpx(List<string> args, List<InstallIntent> intents)
+    {
+        for (var i = 0; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (a == "--")
+            {
+                break;
+            }
+            if (a is "-p" or "--package")
+            {
+                if (i + 1 < args.Count)
+                {
+                    AddSingleNpmSpec(args[++i], "npx", intents);
+                }
+                continue;
+            }
+            if (a.StartsWith("--package=", StringComparison.Ordinal))
+            {
+                AddSingleNpmSpec(a["--package=".Length..], "npx", intents);
+                continue;
+            }
+            if (a.StartsWith('-'))
+            {
+                if (NpmValueOptions.Contains(a) && i + 1 < args.Count)
+                {
+                    i++;
+                }
+                continue;
+            }
+            AddSingleNpmSpec(a, "npx", intents);
+            return; // remaining tokens are arguments to the executed package
+        }
+    }
+
+    private static void AddNpmSpecs(List<string> args, int start, string via, List<InstallIntent> intents)
+    {
+        for (var i = start; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (a == "--")
+            {
+                break;
+            }
+            if (a.StartsWith('-'))
+            {
+                var eq = a.IndexOf('=');
+                var name = eq > 0 ? a[..eq] : a;
+                if (eq < 0 && NpmValueOptions.Contains(name) && i + 1 < args.Count)
+                {
+                    i++;
+                }
+                continue;
+            }
+            AddSingleNpmSpec(a, via, intents);
+        }
+    }
+
+    private static void AddSingleNpmSpec(string spec, string via, List<InstallIntent> intents)
+    {
+        if (string.IsNullOrWhiteSpace(spec) || spec.Contains('$') || spec.Contains('%'))
+        {
+            return;
+        }
+        if (spec.StartsWith('.') || spec.StartsWith('/') || spec.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+            || spec.StartsWith("git+", StringComparison.OrdinalIgnoreCase)
+            || spec.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || spec.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || spec.StartsWith("github:", StringComparison.OrdinalIgnoreCase)
+            || spec.StartsWith("workspace:", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        // Scoped packages look like "@scope/name" or "@scope/name@1.2.3"; unscoped look like "name@1.2.3".
+        var searchFrom = spec.StartsWith('@') ? spec.IndexOf('/') + 1 : 0;
+        if (spec.StartsWith('@') && searchFrom <= 0)
+        {
+            return;
+        }
+        var at = spec.IndexOf('@', searchFrom);
+        var id = at > 0 ? spec[..at] : spec;
+        var rawVersion = at > 0 ? spec[(at + 1)..] : null;
+        var version = IsExactSemver(rawVersion) ? rawVersion : null;
+        if (id.Length > 0)
+        {
+            intents.Add(new InstallIntent(id, version, via, PackageEcosystem.Npm));
+        }
+    }
+
+    private static void InspectPip(List<string> args, string via, List<InstallIntent> intents)
+    {
+        if (args.Count > 0 && args[0].Equals("install", StringComparison.OrdinalIgnoreCase))
+        {
+            AddPyPiSpecs(args, 1, $"{via} install", intents);
+        }
+    }
+
+    private static void InspectPython(List<string> args, List<InstallIntent> intents)
+    {
+        var m = args.FindIndex(a => a == "-m");
+        if (m >= 0 && m + 2 < args.Count
+            && args[m + 1].Equals("pip", StringComparison.OrdinalIgnoreCase)
+            && args[m + 2].Equals("install", StringComparison.OrdinalIgnoreCase))
+        {
+            AddPyPiSpecs(args, m + 3, "python -m pip install", intents);
+        }
+    }
+
+    private static void InspectUv(List<string> args, List<InstallIntent> intents)
+    {
+        if (args.Count == 0)
+        {
+            return;
+        }
+        if (args[0].Equals("add", StringComparison.OrdinalIgnoreCase))
+        {
+            AddPyPiSpecs(args, 1, "uv add", intents);
+            return;
+        }
+        if (args[0].Equals("pip", StringComparison.OrdinalIgnoreCase)
+            && args.Count > 1 && args[1].Equals("install", StringComparison.OrdinalIgnoreCase))
+        {
+            AddPyPiSpecs(args, 2, "uv pip install", intents);
+        }
+    }
+
+    private static void InspectUvx(List<string> args, List<InstallIntent> intents)
+    {
+        for (var i = 0; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (a == "--")
+            {
+                break;
+            }
+            if (a is "--from" or "--with")
+            {
+                if (i + 1 < args.Count && TryParsePyPiRequirement(args[++i], out var id, out var ver))
+                {
+                    intents.Add(new InstallIntent(id, ver, "uvx", PackageEcosystem.PyPi));
+                }
+                continue;
+            }
+            if (a.StartsWith('-'))
+            {
+                if (PipValueOptions.Contains(a) && i + 1 < args.Count)
+                {
+                    i++;
+                }
+                continue;
+            }
+            if (TryParsePyPiRequirement(a, out var pkg, out var pkgVer))
+            {
+                intents.Add(new InstallIntent(pkg, pkgVer, "uvx", PackageEcosystem.PyPi));
+            }
+            return;
+        }
+    }
+
+    private static void AddPyPiSpecs(List<string> args, int start, string via, List<InstallIntent> intents, bool singleOnly = false)
+    {
+        for (var i = start; i < args.Count; i++)
+        {
+            var a = args[i];
+            if (a == "--")
+            {
+                break;
+            }
+            if (a.StartsWith('-'))
+            {
+                var eq = a.IndexOf('=');
+                var name = eq > 0 ? a[..eq] : a;
+                if (eq < 0 && PipValueOptions.Contains(name) && i + 1 < args.Count)
+                {
+                    i++;
+                }
+                continue;
+            }
+            if (TryParsePyPiRequirement(a, out var id, out var version))
+            {
+                intents.Add(new InstallIntent(id, version, via, PackageEcosystem.PyPi));
+                if (singleOnly)
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    internal static bool TryParsePyPiRequirement(string raw, out string id, out string? version)
+    {
+        id = "";
+        version = null;
+        var s = raw.Trim();
+        if (s.Length == 0 || s.StartsWith('#') || s.StartsWith('-') || s.Contains('$') || s.Contains('%'))
+        {
+            return false;
+        }
+        // Strip environment markers ("; python_version >= '3.10'") and direct URLs ("pkg @ https://...").
+        var semi = s.IndexOf(';');
+        if (semi >= 0)
+        {
+            s = s[..semi].Trim();
+        }
+        if (s.Contains("://", StringComparison.Ordinal) || s.StartsWith('.') || s.StartsWith('/') || s.StartsWith("git+", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        var atDirect = s.IndexOf(" @ ", StringComparison.Ordinal);
+        if (atDirect > 0)
+        {
+            s = s[..atDirect].Trim();
+        }
+        // Strip extras like "fastapi[standard]==0.115.0".
+        var bracket = s.IndexOf('[');
+        if (bracket > 0)
+        {
+            var close = s.IndexOf(']', bracket);
+            if (close > bracket)
+            {
+                s = s[..bracket] + s[(close + 1)..];
+            }
+        }
+        // Split at first PEP 440 operator.
+        var opIndex = s.IndexOfAny(['=', '>', '<', '!', '~', '@']);
+        if (opIndex == 0)
+        {
+            return false;
+        }
+        if (opIndex > 0)
+        {
+            id = s[..opIndex].Trim();
+            var rest = s[opIndex..].Trim();
+            if (rest.StartsWith("==", StringComparison.Ordinal) && !rest.StartsWith("===", StringComparison.Ordinal))
+            {
+                var ver = rest[2..].Split(',')[0].Trim();
+                if (ver.Length > 0 && !ver.Contains('*'))
+                {
+                    version = ver;
+                }
+            }
+            else if (rest.StartsWith('@'))
+            {
+                var ver = rest[1..].Trim();
+                if (ver.Length > 0 && !ver.Contains('*'))
+                {
+                    version = ver;
+                }
+            }
+        }
+        else
+        {
+            id = s;
+        }
+        return id.Length > 0 && !id.EndsWith(".whl", StringComparison.OrdinalIgnoreCase) && !id.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsExactSemver(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+        var s = raw.Trim();
+        if (s[0] is '^' or '~' or '>' or '<' or '=' or '*' || s.Contains(' ') || s.Contains("||", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        return char.IsAsciiDigit(s[0]) && s.Contains('.');
     }
 
     private static void InspectDotnet(List<string> args, List<InstallIntent> intents)

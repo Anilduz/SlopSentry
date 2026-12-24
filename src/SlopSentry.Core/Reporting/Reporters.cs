@@ -79,6 +79,7 @@ public static class Reporter
             array.Add(new JsonObject
             {
                 ["id"] = report.Query.Id,
+                ["ecosystem"] = report.Query.Ecosystem.ToShortName(),
                 ["requestedVersion"] = report.Query.Version,
                 ["verdict"] = report.Verdict.ToString().ToLowerInvariant(),
                 ["allowlisted"] = report.Allowlisted,
@@ -140,6 +141,7 @@ public static class Reporter
                     ["properties"] = new JsonObject
                     {
                         ["packageId"] = report.Query.Id,
+                        ["ecosystem"] = report.Query.Ecosystem.ToShortName(),
                         ["packageVersion"] = report.Query.Version,
                     },
                 };

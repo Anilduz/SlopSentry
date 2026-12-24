@@ -3,8 +3,17 @@ namespace SlopSentry;
 /// <summary>Thresholds and switches for the analyzer. Defaults are deliberately conservative.</summary>
 public sealed record SentryOptions
 {
-    /// <summary>The v3 service index of the feed to vet against.</summary>
+    /// <summary>The v3 service index of the NuGet feed to vet against.</summary>
     public Uri ServiceIndex { get; init; } = new("https://api.nuget.org/v3/index.json");
+
+    /// <summary>The npm registry base URL.</summary>
+    public Uri NpmRegistry { get; init; } = new("https://registry.npmjs.org/");
+
+    /// <summary>The npm downloads API base URL.</summary>
+    public Uri NpmDownloadsApi { get; init; } = new("https://api.npmjs.org/");
+
+    /// <summary>The PyPI JSON API base URL.</summary>
+    public Uri PyPiBaseUrl { get; init; } = new("https://pypi.org/");
 
     /// <summary>Packages whose first version is younger than this get a warning.</summary>
     public int WarnAgeDays { get; init; } = 30;

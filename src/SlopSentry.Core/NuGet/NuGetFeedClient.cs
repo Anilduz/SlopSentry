@@ -9,7 +9,7 @@ namespace SlopSentry.NuGet;
 /// (download counts, verified prefix, owners). All HTTP goes through the injected <see cref="HttpClient"/>,
 /// so tests can swap in a handler that serves recorded fixtures.
 /// </summary>
-public sealed class NuGetFeedClient
+public sealed class NuGetFeedClient : IRegistryClient
 {
     private readonly HttpClient _http;
     private readonly SentryOptions _options;
@@ -23,6 +23,10 @@ public sealed class NuGetFeedClient
         _options = options ?? new SentryOptions();
         _cache = cache;
     }
+
+    public PackageEcosystem Ecosystem => PackageEcosystem.NuGet;
+
+    public string FeedName => _options.ServiceIndex.Host == "api.nuget.org" ? "nuget.org" : _options.ServiceIndex.Host;
 
     public static HttpClient CreateDefaultHttpClient()
     {

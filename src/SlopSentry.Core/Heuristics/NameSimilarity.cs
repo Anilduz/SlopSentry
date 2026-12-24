@@ -110,7 +110,17 @@ public static class NameSimilarity
     public static bool IsAscii(string id) => id.All(char.IsAscii);
 
     /// <summary>NuGet's id grammar: word characters separated by single '.', '-' or '_', at most 100 chars, ASCII only.</summary>
-    public static bool IsValidPackageId(string id)
+    public static bool IsValidPackageId(string id) => IsValidPackageId(id, PackageEcosystem.NuGet);
+
+    /// <summary>Validates a package identifier according to the target ecosystem's naming rules (ASCII-only).</summary>
+    public static bool IsValidPackageId(string id, PackageEcosystem ecosystem) => ecosystem switch
+    {
+        PackageEcosystem.Npm => IsValidNpmPackageId(id),
+        PackageEcosystem.PyPi => IsValidPyPiPackageId(id),
+        _ => IsValidNuGetPackageId(id),
+    };
+
+    private static bool IsValidNuGetPackageId(string id)
     {
         if (id.Length is 0 or > 100 || !IsAscii(id))
         {
@@ -136,6 +146,60 @@ public static class NameSimilarity
         return !previousWasSeparator;
     }
 
+    private static bool IsValidNpmPackageId(string id)
+    {
+        if (id.Length is 0 or > 214 || !IsAscii(id))
+        {
+            return false;
+        }
+        if (id[0] == '@')
+        {
+            var slash = id.IndexOf('/');
+            if (slash <= 1 || slash == id.Length - 1 || id.IndexOf('/', slash + 1) >= 0)
+            {
+                return false;
+            }
+            return IsValidNpmSegment(id[1..slash]) && IsValidNpmSegment(id[(slash + 1)..]);
+        }
+        return !id.Contains('/') && IsValidNpmSegment(id);
+    }
+
+    private static bool IsValidNpmSegment(string segment)
+    {
+        if (segment.Length == 0 || segment[0] is '.' or '_')
+        {
+            return false;
+        }
+        foreach (var c in segment)
+        {
+            if (!(char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '-' or '_' or '.' or '~'))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static bool IsValidPyPiPackageId(string id)
+    {
+        if (id.Length is 0 or > 100 || !IsAscii(id))
+        {
+            return false;
+        }
+        if (!char.IsAsciiLetterOrDigit(id[0]) || !char.IsAsciiLetterOrDigit(id[^1]))
+        {
+            return false;
+        }
+        foreach (var c in id)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static string[] Segments(string id) =>
-        id.ToLowerInvariant().Split(['.', '-', '_'], StringSplitOptions.RemoveEmptyEntries);
+        id.ToLowerInvariant().Split(['.', '-', '_', '/', '@'], StringSplitOptions.RemoveEmptyEntries);
 }

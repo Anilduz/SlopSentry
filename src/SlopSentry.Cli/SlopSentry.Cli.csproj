@@ -6,7 +6,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>slopsentry</ToolCommandName>
     <PackageId>SlopSentry</PackageId>
-    <Description>Stops AI coding agents from installing hallucinated, typosquatted or suspicious NuGet packages. CLI, Claude Code PreToolUse hook, and CI scanner with SARIF output.</Description>
+    <Description>Stops AI coding agents from installing hallucinated, typosquatted or suspicious NuGet, npm, and PyPI packages. CLI, MCP server, Claude Code hook, GitHub Action, and CI scanner with SARIF output.</Description>
     <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>

@@ -32,7 +32,11 @@ public sealed class LookalikeDetector(PopularPackages popular)
     {
     }
 
+    public static LookalikeDetector For(PackageEcosystem ecosystem) => new(PopularPackages.For(ecosystem));
+
     public PopularPackages Popular => popular;
+
+    public PackageEcosystem Ecosystem => popular.Ecosystem;
 
     /// <summary>Returns the strongest lookalike match, or null when the id is either popular itself or not a near-miss.</summary>
     public LookalikeMatch? Detect(string id)
@@ -146,6 +150,14 @@ public sealed class LookalikeDetector(PopularPackages popular)
 
     private LookalikeMatch? FindPrefixTrick(string id)
     {
+        if (Ecosystem == PackageEcosystem.Npm)
+        {
+            return FindNpmScopeTrick(id);
+        }
+        if (Ecosystem != PackageEcosystem.NuGet)
+        {
+            return null;
+        }
         var segments = NameSimilarity.Segments(id);
         if (segments.Length == 0)
         {
@@ -200,6 +212,29 @@ public sealed class LookalikeDetector(PopularPackages popular)
         return null;
     }
 
+    private LookalikeMatch? FindNpmScopeTrick(string id)
+    {
+        if (!id.StartsWith('@') || !id.Contains('/'))
+        {
+            return null;
+        }
+        var slash = id.IndexOf('/');
+        var scope = id[..slash].ToLowerInvariant();
+        if (PopularPackages.PopularNpmScopes.Contains(scope, StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+        foreach (var known in PopularPackages.PopularNpmScopes)
+        {
+            var allowed = known.Length >= 8 ? 2 : 1;
+            if (NameSimilarity.Distance(scope, known, allowed) <= allowed)
+            {
+                return new(LookalikeKind.PrefixTypo, known + "/", $"'{scope}' looks like the popular npm scope '{known}/'");
+            }
+        }
+        return null;
+    }
+
     private LookalikeMatch? FindDecorated(string id)
     {
         var segments = NameSimilarity.Segments(id);
@@ -209,8 +244,16 @@ public sealed class LookalikeDetector(PopularPackages popular)
         }
         string? Try(IEnumerable<string> rest)
         {
-            var candidate = string.Join('.', rest);
-            return popular.Contains(candidate) ? popular.Ids.First(i => i.Equals(candidate, StringComparison.OrdinalIgnoreCase)) : null;
+            var joined = rest.ToArray();
+            foreach (var sep in Ecosystem == PackageEcosystem.NuGet ? new[] { "." } : new[] { "-", "_", "." })
+            {
+                var candidate = string.Join(sep, joined);
+                if (popular.FindExact(candidate) is { } exact)
+                {
+                    return exact;
+                }
+            }
+            return null;
         }
 
         if (Decorations.Contains(segments[^1]) && Try(segments[..^1]) is { } baseFromSuffix)
@@ -221,12 +264,15 @@ public sealed class LookalikeDetector(PopularPackages popular)
         {
             return new(LookalikeKind.Decorated, baseFromPrefix, $"'{baseFromPrefix}' with an extra '{segments[0]}' segment");
         }
-        // "EntityFrameworkCore.SqlServer": a popular id with its vendor prefix dropped.
-        foreach (var vendor in GlueableVendors)
+        if (Ecosystem == PackageEcosystem.NuGet)
         {
-            if (Try([vendor, .. segments]) is { } full)
+            // "EntityFrameworkCore.SqlServer": a popular id with its vendor prefix dropped.
+            foreach (var vendor in GlueableVendors)
             {
-                return new(LookalikeKind.MissingPrefix, full, $"'{full}' without its '{full[..full.IndexOf('.')]}.' prefix");
+                if (Try([vendor, .. segments]) is { } full)
+                {
+                    return new(LookalikeKind.MissingPrefix, full, $"'{full}' without its '{full[..full.IndexOf('.')]}.' prefix");
+                }
             }
         }
         return null;

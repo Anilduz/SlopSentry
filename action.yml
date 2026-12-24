@@ -1,0 +1,58 @@
+name: 'SlopSentry Package Audit'
+description: 'Vet NuGet, npm, and PyPI packages against slopsquatting, typosquats, brand-new releases, and known vulnerabilities.'
+branding:
+  icon: 'shield'
+  color: 'red'
+
+inputs:
+  path:
+    description: 'Directory or manifest file to scan'
+    required: false
+    default: '.'
+  changed-only:
+    description: 'Only check packages newly added relative to base-ref'
+    required: false
+    default: 'false'
+  base-ref:
+    description: 'Git ref to compare against when changed-only is true'
+    required: false
+    default: 'HEAD~1'
+  fail-on:
+    description: 'Verdict threshold that fails the step (block, warn, never)'
+    required: false
+    default: 'block'
+  format:
+    description: 'Output format (text, json, sarif)'
+    required: false
+    default: 'text'
+  sarif-file:
+    description: 'Optional file path to write SARIF output for GitHub Code Scanning'
+    required: false
+    default: ''
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup .NET 10
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '10.0.x'
+
+    - name: Build SlopSentry CLI
+      shell: bash
+      run: dotnet build "${{ github.action_path }}/src/SlopSentry.Cli/SlopSentry.Cli.csproj" -c Release -o "${{ runner.temp }}/slopsentry-bin"
+
+    - name: Run SlopSentry scan
+      shell: bash
+      run: |
+        ARGS=(scan "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}" --format "${{ inputs.format }}")
+        if [ "${{ inputs.changed-only }}" = "true" ]; then
+          ARGS+=(--changed --base "${{ inputs.base-ref }}")
+        fi
+        if [ -n "${{ inputs.sarif-file }}" ]; then
+          ARGS=(scan "${{ inputs.path }}" --fail-on "${{ inputs.fail-on }}" --format sarif --output "${{ inputs.sarif-file }}")
+          if [ "${{ inputs.changed-only }}" = "true" ]; then
+            ARGS+=(--changed --base "${{ inputs.base-ref }}")
+          fi
+        fi
+        dotnet "${{ runner.temp }}/slopsentry-bin/slopsentry.dll" "${ARGS[@]}"
